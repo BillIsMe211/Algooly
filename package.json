@@ -1,9 +1,9 @@
 {
   "name": "algooly",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "",
   "main": "main.js",
-  "author": "Nghia Nguyen",
+  "author": "",
   "license": "MIT",
   "dependencies": {
     "@highlightjs/cdn-assets": "^11.12.0",

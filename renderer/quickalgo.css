@@ -1,0 +1,23 @@
+/* QuickAlgo: every color is a variable here, so the whole bar can be re-themed in one place */
+:root{--qa-bg:#1b1719;--qa-border:#3a3032;--qa-ink:#f3f0f0;--qa-mute:#8f8789;--qa-accent:#e5383b;--qa-sel:rgba(229,56,59,.2);--qa-tag-bg:#2b2628;--qa-tag-ink:#c9c2c4;--qa-radius:18px;--qa-row:12px}
+*{box-sizing:border-box}
+html,body{margin:0;background:transparent;overflow:hidden;user-select:none;cursor:default;font-family:"Segoe UI","Inter",system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+body{padding:14px 16px 26px} /* room for the drop shadow inside the transparent window */
+.qa-box{padding:8px 10px 10px;border-radius:var(--qa-radius);background:var(--qa-bg);border:1px solid var(--qa-border);animation:in .16s cubic-bezier(.4,0,.2,1);
+ box-shadow:0 18px 44px -12px rgba(0,0,0,.75),0 2px 8px rgba(0,0,0,.4)}
+.qa-bar{display:flex;align-items:center;gap:14px;height:50px;padding:0 10px}
+.qa-ico{flex:none;width:22px;height:22px;color:var(--qa-accent)}
+#q{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--qa-ink);caret-color:var(--qa-accent);font:400 17px/1.2 "Segoe UI","Inter",system-ui,sans-serif;user-select:text}
+#q::placeholder{color:var(--qa-mute)}
+.qa-list{margin-top:2px;max-height:376px;overflow-y:auto;overscroll-behavior:contain}
+.qa-list[hidden]{display:none}
+.qa-list::-webkit-scrollbar{width:8px}.qa-list::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:4px}
+.qa-item{display:flex;align-items:center;gap:14px;height:42px;padding:0 12px;border-radius:var(--qa-row);cursor:pointer;color:var(--qa-ink);font-size:15px}
+.qa-item.on{background:var(--qa-sel)}.qa-item.on .qa-n{font-weight:600}
+.qa-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qa-c{flex:none;font-size:12.5px;color:var(--qa-mute)}
+.qa-tag{flex:none;font-size:11.5px;line-height:1;padding:4px 9px;border-radius:6px;background:var(--qa-tag-bg);color:var(--qa-tag-ink)}
+.qa-item.on .qa-tag{background:var(--qa-accent);color:#fff}
+.qa-empty{padding:16px;text-align:center;color:var(--qa-mute);font-size:14px}
+@keyframes in{from{opacity:0;transform:translateY(-6px) scale(.985)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.qa-box{animation:none}}

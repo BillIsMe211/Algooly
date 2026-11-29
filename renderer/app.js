@@ -30,6 +30,8 @@ const validChord = c => /\+/.test(c) || /^(F\d{1,2}|Delete)$/.test(c);
 const fmtChord = c => c ? c.split('+').map(p => IS_MAC && p === 'Ctrl' ? 'Cmd' : p === 'Escape' ? 'Esc' : p).join(' + ') : '';
 const keyLabel = a => fmtChord(keyOf(a)).replace(/ \+ /g, '+').replace('Delete', 'Del');
 const CIC = (d, w = 17) => `<svg width="${w}" height="${w}" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const BOLT = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3v7h6l-8 11v-7H5z"/></svg>';
+const XDEL = '<svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.4 3.6h8.2M5 3.6V2.3h3v1.3M3.6 3.6l.5 7.1h4.8l.5-7.1M5.4 5.6v3.4M7.6 5.6v3.4"/></svg>';
 const CAT_IC = {
   '': CIC('<rect x="2.5" y="2.5" width="4.6" height="4.6" rx="1.2"/><rect x="9.9" y="2.5" width="4.6" height="4.6" rx="1.2"/><rect x="2.5" y="9.9" width="4.6" height="4.6" rx="1.2"/><rect x="9.9" y="9.9" width="4.6" height="4.6" rx="1.2"/>'),
   basic: CIC('<circle cx="7.5" cy="7.5" r="4.6"/><path d="M11 11l3.6 3.6"/>'),
@@ -49,6 +51,8 @@ if (S.historyLayout !== 'tree' && S.historyLayout !== 'list') S.historyLayout = 
 if (!Array.isArray(S.historyOrder)) S.historyOrder = [];
 let persistT; const persist = () => { clearTimeout(persistT); persistT = setTimeout(() => { try { localStorage.setItem('algosearch', JSON.stringify(S)); } catch (e) {} }, 120); };
 const persistNow = () => { clearTimeout(persistT); try { localStorage.setItem('algosearch', JSON.stringify(S)); } catch (e) {} };
+// The Memory field was replaced by Complexity: purge any stored Memory data (built-in, custom and edited items).
+{ let had = false; const drop = o => { if (o && typeof o === 'object' && 'mem' in o) { delete o.mem; had = true; } }; BASE.forEach(i => { delete i.mem; }); S.custom.forEach(drop); Object.values(S.ov).forEach(drop); if (had) persistNow(); }
 let st = { full: false, view: 'lib', cat: '', level: 0, q: '', sort: 'rel', sel: '', tab: 'ov', showOrig: false };
 const T = () => I18N[S.lang] || I18N.vi, catName = c => (CATS[c] || {})[S.lang] || c, levelName = l => T()['l' + l];
 const tx = m => (m && (m[S.lang] || m.en || m.vi || Object.values(m).find(Boolean))) || '';
@@ -100,9 +104,9 @@ const opt = (v, cur, lab) => `<option value="${v}" ${String(cur) === String(v) ?
 function renderChrome() {
   const t = T(), all = items();
   $('#topicsLabel').textContent = t.topics; $('#setLabel').textContent = t.settings;
-  const hm = st.view === 'history'; $('#main').classList.toggle('hist-mode', hm); $('#hTitle').textContent = hm ? t.histTitle : t.title; $('#q').placeholder = t.ph;
+  const hm = st.view === 'history'; $('#main').classList.toggle('hist-mode', hm); $('#main').classList.toggle('snip-mode', st.view === 'snip'); $('#hTitle').textContent = hm ? t.histTitle : st.view === 'snip' ? t.snTitle : t.title; $('#q').placeholder = t.ph;
   $('#stCount').textContent = t.inLib(all.length); renderNetworkStatus();
-  $('#views').innerHTML = [['lib', IC.lib, t.library, all.length], ['saved', IC.bm, t.saved, S.saved.filter(byId).length], ['history', IC.hist, t.history, window.History ? History.count() : 0]].map(v => `<button class="nv ${st.view === v[0] && (v[0] !== 'lib' || !st.cat) ? 'on' : ''}" data-view="${v[0]}" data-tip="${esc(v[2])}" data-tipn="${v[3]}" aria-label="${esc(v[2])}">${v[1]}<span>${esc(v[2])}</span><span class="n">${v[3]}</span></button>`).join('');
+  $('#views').innerHTML = [['lib', IC.lib, t.library, all.length], ['saved', IC.bm, t.saved, S.saved.filter(byId).length], ['history', IC.hist, t.history, window.History ? History.count() : 0], ['snip', BOLT, t.snTitle, window.Snippets ? Snippets.count() : 0]].map(v => `<button class="nv ${st.view === v[0] && (v[0] !== 'lib' || !st.cat) ? 'on' : ''}" data-view="${v[0]}" data-tip="${esc(v[2])}" data-tipn="${v[3]}" aria-label="${esc(v[2])}">${v[1]}<span>${esc(v[2])}</span><span class="n">${v[3]}</span></button>`).join('');
   const cnt = {}; all.forEach(i => cnt[i.cat] = (cnt[i.cat] || 0) + 1);
   $('#topics').innerHTML = `<button class="nv" data-cat="" data-tip="${esc(t.allAlgos)}" data-tipn="${all.length}" aria-label="${esc(t.allAlgos)}">${CAT_IC['']}<span>${esc(t.allAlgos)}</span><span class="n">${all.length}</span></button>` + CAT_ORDER.map(c => `<button class="nv ${st.view === 'lib' && st.cat === c ? 'on' : ''}" data-cat="${c}" data-tip="${esc(catName(c))}" data-tipn="${cnt[c] || 0}" aria-label="${esc(catName(c))}">${CAT_IC[c] || CAT_IC['']}<span>${esc(catName(c))}</span><span class="n">${cnt[c] || 0}</span></button>`).join('');
   const sb = $('#openSettings'); sb.dataset.tip = t.settings; sb.setAttribute('aria-label', t.settings); const kb = $('#searchbox kbd'); if (kb) { kb.textContent = fmtChord(keyOf('find')); kb.hidden = !keyOf('find'); }
@@ -202,7 +206,7 @@ function validateLibraryItem(item) {
   return safe(item) && Object.values(item.names).every(v => typeof v === 'string') &&
     textMap(item.sum) && stepsMap(item.steps) && codesMap(item.codes) && links(item.links) && practice(item.practice) &&
     (item.md == null || typeof item.md === 'string') && (item.text == null || typeof item.text === 'string') &&
-    (item.mem == null || typeof item.mem === 'string');
+    (item.complexity == null || typeof item.complexity === 'string');
 }
 async function exportLibrary() {
   const payload = { app: 'Algooly', format: 1, items: items().map(it => JSON.parse(JSON.stringify(it))) };
@@ -220,8 +224,8 @@ async function importLibrary(channel = 'lib-import-zip') {
   result.items.forEach((item, index) => {
     if (S.custom.some(existing => existing.importSourceId === item.id)) return;
     const sameId = current.find(existing => existing.id === item.id);
-    if (sameId && stableJson(sameId) === stableJson(item)) return;
-    const copy = JSON.parse(JSON.stringify(item));
+    const copy = JSON.parse(JSON.stringify(item)); delete copy.mem;   // imported Memory data is dropped
+    if (sameId && stableJson(sameId) === stableJson(copy)) return;
     copy.id = `custom:import:${Date.now()}:${index}`; copy.custom = true; copy.importSourceId = item.id;
     added.push(copy);
   });
@@ -235,7 +239,7 @@ function renderMd(md) {
   let html = marked.parse(md, { gfm: true });
   return html.replace(/@@M(\d+)@@/g, (_, n) => { const [tex, d] = maths[+n]; try { return katex.renderToString(tex, { displayMode: d, throwOnError: true, strict: 'ignore' }); } catch (e) { return `<code>${esc(tex)}</code>`; } });
 }
-const hl = (code, lang) => { try { return hljs.highlight(code, { language: lang === 'py' ? 'python' : 'cpp', ignoreIllegals: true }).value; } catch (e) { return esc(code); } };
+const hl = (code, lang) => { try { return Syntax.html(code, lang); } catch (e) { return esc(code); } };
 const gutterTimers = new WeakMap();
 function lineCount(text) { let count = 1; for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) === 10) count++; return count; }
 function lineNumbers(count) { let lines = '1'; for (let i = 2; i <= count; i++) lines += '\n' + i; return lines; }
@@ -306,7 +310,7 @@ function buildLinks(it) {
 function sourcesHtml(it) {
   const t = T(), L = buildLinks(it), ed = S.edit, groups = ['read', 'visual', 'lib', 'course', 'video', 'other'];
   const body = groups.map(g => { const xs = L.map((x, i) => [x, i]).filter(([x]) => (x.k || 'other') === g); if (!xs.length) return '';
-    return `<h5>${esc(t['g_' + g] || g)}</h5><ul>${xs.map(([x, i]) => `<li><a data-ext="${esc(x.u)}" href="#">${IC.ext}<span>${esc(x.n)}<small>${esc(domain(x.u))}</small></span></a>${ed ? `<button class="xdel" data-dellink="${i}" aria-label="delete">×</button>` : ''}</li>`).join('')}</ul>`; }).join('');
+    return `<h5>${esc(t['g_' + g] || g)}</h5><ul>${xs.map(([x, i]) => `<li><a data-ext="${esc(x.u)}" href="#">${IC.ext}<span>${esc(x.n)}<small>${esc(domain(x.u))}</small></span></a>${ed ? `<button class="xdel" data-dellink="${i}" title="${esc(t.del)}" aria-label="${esc(t.del)}">${XDEL}</button>` : ''}</li>`).join('')}</ul>`; }).join('');
   const add = ed ? `<div class="addrow"><input id="lkN" placeholder="${esc(t.pTitle)}"><input id="lkU" placeholder="${esc(t.pUrl)}"><button class="btn pri" data-addlink>${esc(t.addLink)}</button></div>` : '';
   return `<div class="srcs"><h4>${esc(t.others)}</h4>${body}${add}</div>`;
 }
@@ -315,7 +319,7 @@ function editPanel(it) {
   const t = T();
   return `<div class="editpanel"><label>${esc(t.fTitle)}<input data-f="name" value="${esc(tx(it.names))}"></label><label>${esc(t.fCat)}<select data-f="cat">${CAT_ORDER.map(c => opt(c, it.cat, catName(c))).join('')}</select></label>
   <label class="wide">${esc(t.fSummary)}<textarea data-f="sum">${esc(tx(it.sum))}</textarea></label>
-  <label>${esc(t.fMem)}<input data-f="mem" value="${esc(it.mem)}"></label>
+  <label>${esc(t.fComplexity)}<input data-f="complexity" value="${esc(it.complexity)}" placeholder="${esc(t.complexityPh)}"></label>
   <label>${esc(t.level)}<select data-f="level">${[1, 2, 3].map(l => opt(l, it.level, levelName(l))).join('')}</select></label></div>`;
 }
 function renderDetail() {
@@ -323,11 +327,11 @@ function renderDetail() {
   el.classList.toggle('blank', !it);
   if (!it) { el.innerHTML = `<div class="hello"><div class="hlogo">${$('.brand .logo').innerHTML}</div><h2>Hello! <b>Algorithmers</b></h2><p>${t.pickHint}</p></div>`; return; }
   const sv = S.saved.includes(it.id); let body = '';
-  if (st.tab === 'ov') { const blocks = { info: `<p class="lead">${esc(tx(it.sum))}</p><div class="stats"><div class="stat"><small>${t.mem}</small><b>${esc(it.mem || '—')}</b></div><div class="stat"><small>${t.diff}</small><b class="l${it.level}">${esc(levelName(it.level))}</b></div></div>`, code: `<div class="ch"><b>${esc(t.refImpl)}</b></div>` + codeBox(it, false), sources: sourcesHtml(it) };
+  if (st.tab === 'ov') { const blocks = { info: `<p class="lead">${esc(tx(it.sum))}</p><div class="stats"><div class="stat"><small>${t.complexity}</small><b>${esc(it.complexity || '—')}</b></div><div class="stat"><small>${t.diff}</small><b class="l${it.level}">${esc(levelName(it.level))}</b></div></div>`, code: `<div class="ch"><b>${esc(t.refImpl)}</b></div>` + codeBox(it, false), sources: sourcesHtml(it) };
     body = (ed ? editPanel(it) : '') + blockOrder().map(k => `<div class="blk" data-blk="${k}"><span class="grip" draggable="true" data-grip="${k}" title="${esc(t.dragHint)}"><svg width="26" height="8" viewBox="0 0 26 8" fill="currentColor"><circle cx="3" cy="4" r="1.6"/><circle cx="9" cy="4" r="1.6"/><circle cx="15" cy="4" r="1.6"/><circle cx="21" cy="4" r="1.6"/></svg></span>${blocks[k]}</div>`).join(''); }
   else {
     const P = it.practice || [];
-    body = `<ul class="plist">${P.length ? P.map((p, i) => `<li>${p.u ? `<a data-ext="${esc(p.u)}" href="#">${esc(p.t)}<span class="dom">${esc(domain(p.u))}</span></a>` : `<span>${esc(p.t)}</span>`}${ed ? `<button class="xdel" data-delprob="${i}" aria-label="delete">×</button>` : ''}</li>`).join('') : `<li class="note">${esc(t.practiceEmpty)}</li>`}</ul>` +
+    body = `<ul class="plist">${P.length ? P.map((p, i) => `<li>${p.u ? `<a data-ext="${esc(p.u)}" href="#">${esc(p.t)}<span class="dom">${esc(domain(p.u))}</span></a>` : `<span>${esc(p.t)}</span>`}${ed ? `<button class="xdel" data-delprob="${i}" title="${esc(t.del)}" aria-label="${esc(t.del)}">${XDEL}</button>` : ''}</li>`).join('') : `<li class="note">${esc(t.practiceEmpty)}</li>`}</ul>` +
       (ed ? `<div class="addrow"><input id="prN" placeholder="${esc(t.pTitle)}"><input id="prU" placeholder="${esc(t.pUrl)}"><button class="btn pri" data-addprob>${esc(t.addProblem)}</button></div>` : '');
   }
   el.innerHTML = `<div class="dh"><div><h2>${esc(title(it))}</h2><div class="ds">${esc(catName(it.cat))}</div></div><div class="row">${ed ? `<button class="btn warn" data-delalgo>${esc(t.delAlgo)}</button>` : ''}<button class="savebtn ${sv ? 'on' : ''}" data-bm="${esc(it.id)}">${IC.bm}<span>${esc(sv ? t.savedBtn : t.save)}</span></button><button class="xclose" data-closedetail title="${esc(t.closePanel)}" aria-label="close">${IC.x}</button></div></div>
@@ -368,11 +372,11 @@ function showHistoryHelp() {
   const t = T(); $('#modal').hidden = false;
   $('#dlgBody').innerHTML = `<h2>${esc(t.histHelpTitle)}</h2><p class="hint">${esc(t.histHelpBody)}</p><ul class="history-help-list"><li>${esc(t.histHelpCapture)}</li><li>${esc(t.histHelpCode)}</li><li>${esc(t.histHelpAuto)}</li></ul><div class="dlgf"><span></span><button class="btn pri" id="closeDlg">${esc(t.close)}</button></div>`;
 }
-function setView(v) { st.view = v; st.cat = ''; $('#main').classList.toggle('hist-mode', v === 'history'); closeFull(); if (v === 'history') History.show(); else { History.hide(); } renderChrome(); if (v !== 'history') renderList(); animIn(v === 'history' ? $('#hview') : $('#cards')); }
-function addAlgorithm() { const id = 'custom:' + Date.now(); S.custom.push({ id, custom: true, cat: st.cat || 'basic', level: 1, time: '', mem: '', names: { [S.lang]: T().newAlgo }, sum: {}, steps: {}, codes: { cpp: [{ name: 'solution.cpp', code: '' }], py: [{ name: 'solution.py', code: '' }] }, md: '', practice: [], text: '' }); persistNow(); inval(); st.tab = 'ov'; if (st.view === 'history') { st.view = 'lib'; $('#main').classList.remove('hist-mode'); History.hide(); } renderChrome(); renderList(); select(id); }
-function dupAlgorithm(it) { const id = 'custom:' + Date.now(), c = JSON.parse(JSON.stringify({ names: it.names, sum: it.sum, steps: it.steps, codes: it.codes, practice: it.practice || [], cat: it.cat, level: it.level, mem: it.mem })); c.names = Object.fromEntries(Object.entries(c.names).map(([k, v]) => [k, v + ' (copy)'])); S.custom.push(Object.assign({ id, custom: true, md: '', text: '' }, c)); persistNow(); inval(); renderChrome(); renderList(true); select(id); }
+function setView(v) { st.view = v; st.cat = ''; $('#main').classList.toggle('hist-mode', v === 'history'); $('#main').classList.toggle('snip-mode', v === 'snip'); closeFull(); if (v === 'history') History.show(); else { History.hide(); } if (v === 'snip') Snippets.show(); else Snippets.hide(); renderChrome(); if (v !== 'history' && v !== 'snip') renderList(); animIn(v === 'history' ? $('#hview') : v === 'snip' ? $('#sview') : $('#cards')); }
+function addAlgorithm() { const id = 'custom:' + Date.now(); S.custom.push({ id, custom: true, cat: st.cat || 'basic', level: 1, complexity: '', names: { [S.lang]: T().newAlgo }, sum: {}, steps: {}, codes: { cpp: [{ name: 'solution.cpp', code: '' }], py: [{ name: 'solution.py', code: '' }] }, md: '', practice: [], text: '' }); persistNow(); inval(); st.tab = 'ov'; if (st.view === 'history') { st.view = 'lib'; $('#main').classList.remove('hist-mode'); History.hide(); } renderChrome(); renderList(); select(id); }
+function dupAlgorithm(it) { const id = 'custom:' + Date.now(), c = JSON.parse(JSON.stringify({ names: it.names, sum: it.sum, steps: it.steps, codes: it.codes, practice: it.practice || [], cat: it.cat, level: it.level, complexity: it.complexity })); c.names = Object.fromEntries(Object.entries(c.names).map(([k, v]) => [k, v + ' (copy)'])); S.custom.push(Object.assign({ id, custom: true, md: '', text: '' }, c)); persistNow(); inval(); renderChrome(); renderList(true); select(id); }
 function deleteAlgo(it) { if (!confirm(T().delConfirm)) return; if (it.custom) S.custom = S.custom.filter(i => i.id !== it.id); else if (!S.del.includes(it.id)) S.del.push(it.id); S.saved = S.saved.filter(i => i !== it.id); persistNow(); if (st.sel === it.id) st.sel = ''; fullRefresh(); }
-function newItem() { if (st.view === 'history') return History.create(); if (!S.edit) setEdit(true); addAlgorithm(); }
+function newItem() { if (st.view === 'snip') return Snippets.create(); if (st.view === 'history') return History.create(); if (!S.edit) setEdit(true); addAlgorithm(); }
 function toast(m) { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 1500); }
 function toggleSave(id) { const i = S.saved.indexOf(id); if (i < 0) S.saved.push(id); else S.saved.splice(i, 1); persist(); renderChrome(); renderList(true); renderDetail(); }
 function fullRefresh() { inval(); applyLook(); renderChrome(); renderList(true); if (!byId(st.sel)) st.sel = ''; renderDetail(); }
@@ -419,7 +423,7 @@ async function openSettings() {
   else { const c = await api.inv('cfg-get');
     const rows = [['capture', c.hotkey], ['captureRegion', c.hotkeyRegion], ['captureAppend', c.hotkeyAppend], ['new'], ['newFolder'], ['edit'], ['viewLib'], ['viewHist'], ['find'], ['settings'], ['rename'], ['copy'], ['cut'], ['paste'], ['del'], ['esc']];
     const row = r => `<tr><td><input class="hkin kin" readonly data-kact="${r[0]}" value="${esc(GLOBAL_KEYS[r[0]] ? fmtChord(r[1] || '').replace(/Super/g, IS_MAC ? 'Cmd' : 'Win') : fmtChord(keyOf(r[0])))}" placeholder="${esc(t.kOff)}" spellcheck="false" aria-label="${esc(KEY_LABEL(r[0]))}"></td><td>${esc(KEY_LABEL(r[0]))}</td></tr>`;
-    body = `<p class="hint">${esc(t.kHint)}</p><table class="ktab">${rows.map(row).join('')}<tr><td><kbd>⌖ ${esc(t.kRightKey)}</kbd></td><td>${esc(t.kRight)}</td></tr></table><div class="row" style="margin-top:12px"><button class="link" id="kReset" type="button">${esc(t.kReset)}</button></div>`; }
+    body = `<p class="hint">${esc(t.kHint)}</p><h5>QuickAlgo</h5><table class="ktab">${row(['quickAlgo', c.hotkeyQuick])}</table><h5>${esc(t.sKeys)}</h5><table class="ktab">${rows.map(row).join('')}<tr><td><kbd>⌖ ${esc(t.kRightKey)}</kbd></td><td>${esc(t.kRight)}</td></tr></table><div class="row" style="margin-top:12px"><button class="link" id="kReset" type="button">${esc(t.kReset)}</button></div>`; }
   $('#dlgBody').innerHTML = `<h2>${esc(t.settings)}</h2><div class="stabs">${[['gen', t.sGeneral], ['bg', t.sBgTab], ['hist', t.sHist], ['keys', t.sKeys], ['about', t.about]].map(x => `<button data-stab="${x[0]}" class="${tab === x[0] ? 'on' : ''}">${esc(x[1])}</button>`).join('')}</div>${body}<div class="dlgf"><span></span><button class="btn pri" id="closeDlg">${esc(t.close)}</button></div>`;
 }
 async function setBg(src) { const u = await api.pickBg(src); if (u) { S.bgUrl = u; S.preset = ''; persistNow(); applyLook(); if (!$('#modal').hidden) openSettings(); } }
@@ -475,13 +479,13 @@ document.addEventListener('click', e => {
       toast(isExp ? T().exportDone(r.count) : (imported ? T().folderImportDone(imported) : T().importNone));
     }).finally(() => { btn.disabled = false; btn.textContent = old; });
   }
-  if (g('#kReset')) { S.keys = {}; persistNow(); renderChrome(); api.inv('cfg-set', { hotkey: 'Ctrl+Alt+S', hotkeyRegion: 'Ctrl+Alt+R', hotkeyAppend: 'Ctrl+Alt+A' }).then(() => openSettings()); return; }
+  if (g('#kReset')) { S.keys = {}; persistNow(); renderChrome(); api.inv('cfg-set', { hotkey: 'Ctrl+Alt+S', hotkeyRegion: 'Ctrl+Alt+R', hotkeyAppend: 'Ctrl+Alt+A', hotkeyQuick: 'Alt+S' }).then(() => openSettings()); return; }
   if (g('#openSettings')) return openSettings();
   if (g('#ebExit')) return setEdit(false);
   if (g('#swEdit')) return setEdit(!S.edit);
   if (g('#closeDlg') || g('#modal .mask')) { $('#modal').hidden = true; return; }
   if ((x = g('button[data-theme]'))) { S.theme = x.dataset.theme; persistNow(); api.setTheme(S.theme); applyLook(); return openSettings(); }
-  if ((x = g('[data-lang]'))) { S.lang = x.dataset.lang; api.setLang(S.lang); persistNow(); applyLook(); renderChrome(); renderList(true); renderDetail(); History.rerender(); return openSettings(); }
+  if ((x = g('[data-lang]'))) { S.lang = x.dataset.lang; api.setLang(S.lang); persistNow(); applyLook(); renderChrome(); renderList(true); renderDetail(); History.rerender(); Snippets.rerender(); return openSettings(); }
   if ((x = g('[data-preset]'))) { S.preset = x.dataset.preset; S.bgUrl = ''; persist(); applyLook(); return openSettings(); }
   if (g('#pickBg')) return setBg(null);
   if (g('#noBg')) { S.bgUrl = ''; S.preset = ''; persist(); applyLook(); return openSettings(); }
@@ -507,8 +511,8 @@ document.addEventListener('change', e => {
   if (t.id === 'fLevel') { st.level = +t.value; renderList(); } if (t.id === 'sort') { st.sort = t.value; renderList(); }
   if (t.dataset && t.dataset.f) { inval(); renderChrome(); renderList(true); if (['cat', 'level', 'name'].includes(t.dataset.f)) renderDetail(); }
 });
-const GLOBAL_KEYS = { capture: 'hotkey', captureRegion: 'hotkeyRegion', captureAppend: 'hotkeyAppend' };
-const KEY_LABEL = a => ({ capture: T().kCapture, captureRegion: T().kCaptureRegion, captureAppend: T().kCaptureAppend, new: T().kNew, newFolder: T().kNewFolder, edit: T().kEdit, viewLib: T().kViewLib, viewHist: T().kViewHist,  find: T().kFind, settings: T().kSettings, rename: T().kRename, copy: T().kCopy, cut: T().kCut, paste: T().kPaste, del: T().kDel, esc: T().kEsc }[a] || a);
+const GLOBAL_KEYS = { capture: 'hotkey', captureRegion: 'hotkeyRegion', captureAppend: 'hotkeyAppend', quickAlgo: 'hotkeyQuick' };
+const KEY_LABEL = a => ({ capture: T().kCapture, captureRegion: T().kCaptureRegion, captureAppend: T().kCaptureAppend, new: T().kNew, newFolder: T().kNewFolder, edit: T().kEdit, viewLib: T().kViewLib, viewHist: T().kViewHist,  find: T().kFind, quickAlgo: T().kQuickAlgo, settings: T().kSettings, rename: T().kRename, copy: T().kCopy, cut: T().kCut, paste: T().kPaste, del: T().kDel, esc: T().kEsc }[a] || a);
 function captureKey(e) {
   const el = e.target, a = el.dataset.kact; if (e.key === 'Tab') return;
   e.preventDefault(); e.stopPropagation();
@@ -544,7 +548,7 @@ document.addEventListener('keydown', e => {
     if (ch === keyOf('viewLib')) { e.preventDefault(); return setView('lib'); } if (ch === keyOf('viewHist')) { e.preventDefault(); return setView('history'); }
     if (ch === keyOf('settings')) { e.preventDefault(); return openSettings(); }
   }
-  if (isKey(e, 'find')) { e.preventDefault(); const f = st.view === 'history' ? $('#hq') : $('#q'); if (f) { f.focus(); f.select(); } return; }
+  if (isKey(e, 'find')) { e.preventDefault(); const f = st.view === 'history' ? $('#hq') : st.view === 'snip' ? $('#snq') : $('#q'); if (f) { f.focus(); f.select(); } return; }
   if (isKey(e, 'esc')) { if (!$('#warnModal').hidden) { $('#warnModal').hidden = true; return; } if (st.full) { closeFull(); return; } if (!$('#modal').hidden) $('#modal').hidden = true; else if (document.activeElement === $('#q')) { $('#q').value = ''; st.q = ''; renderList(); } else if (st.sel && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) closeDetail(); return; }
   const tag = document.activeElement.tagName; if (!$('#modal').hidden || !$('#warnModal').hidden || st.full || (/SELECT|INPUT|TEXTAREA/.test(tag) && document.activeElement.id !== 'q')) return;
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (!LIST.length) return; e.preventDefault(); let i = LIST.findIndex(x => x.id === st.sel); i = Math.max(0, Math.min(LIST.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1))); select(LIST[i].id); }
@@ -571,8 +575,9 @@ document.addEventListener('contextmenu', e => {
 // ---------- khởi động
 api.setLang(S.lang); applyLook(); renderChrome(); renderList();
 st.sel = '';
-window.__core = { S, st, T, esc, isKey, keyLabel, IC, toast, menu, closeMenu, ask, setView, openSettings, showHistoryHelp, setEdit, api, persist: persistNow, renderChrome: () => renderChrome() };
+window.__core = { S, st, T, esc, BOLT, complexities: () => [...new Set(items().map(i => i.complexity).filter(Boolean))], isKey, keyLabel, IC, toast, menu, closeMenu, ask, setView, openSettings, showHistoryHelp, setEdit, api, persist: persistNow, renderChrome: () => renderChrome() };
 History.init(window.__core);
+Snippets.init(window.__core);
 window.__algo = { setView, select, S, st, openSettings, applyLook, setEdit, items, setState: o => { Object.assign(st, o); renderChrome(); renderList(); } };
 renderDetail();
 })();

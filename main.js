@@ -8,7 +8,7 @@ if (process.platform === 'win32') app.commandLine.appendSwitch('disable-features
 // Tương thích bản cũ: nếu đã có dữ liệu người dùng ở thư mục "algowiki" thì tiếp tục dùng (giữ cấu hình, khóa API, nền, localStorage)
 try { const legacyData = path.join(app.getPath('appData'), 'algowiki'); if (fs.existsSync(legacyData)) app.setPath('userData', legacyData); } catch (e) {}
 if (process.platform === 'win32') app.setAppUserModelId('Algooly');
-let win, tray, capturing = false, wasVisible = false, shown = false, quitting = false, lang = 'vi', hintShown = false, hotkeyOk = false, hotkeyRegionOk = false, hotkeyAppendOk = false, activeDir = '', lastDir = '', appendTarget = '', startupWindowReady = false, startupThemeReady = false;
+let win, tray, capturing = false, wasVisible = false, shown = false, quitting = false, lang = 'vi', hintShown = false, hotkeyOk = false, hotkeyRegionOk = false, hotkeyAppendOk = false, hotkeyQuickOk = false, activeDir = '', lastDir = '', appendTarget = '', startupWindowReady = false, startupThemeReady = false;
 const TEST = !!process.env.ALGO_SHOT;
 const SKIP_CF_BACKFILL = process.env.ALGO_SKIP_CF_BACKFILL === '1';
 const GBASE = process.env.ALGO_GEMINI_BASE || 'https://generativelanguage.googleapis.com';
@@ -26,7 +26,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // ---------- cấu hình
 const KNOWN_RETIRED_GEMINI_MODELS = new Set(['gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-3.1-flash-lite-preview', 'gemini-3-pro-preview']);
-let cfg = { root: '', theme: 'light', hotkey: 'Ctrl+Alt+S', hotkeyRegion: 'Ctrl+Alt+R', hotkeyAppend: 'Ctrl+Alt+A', provider: 'gemini', baseUrl: '', model: '', modelLists: {}, modelSelections: {}, explicitModelChoices: {}, autoName: true, autoLink: true, startOnLogin: true, keyEnc: '', keyPlain: '' };
+let cfg = { root: '', theme: 'light', hotkey: 'Ctrl+Alt+S', hotkeyRegion: 'Ctrl+Alt+R', hotkeyAppend: 'Ctrl+Alt+A', hotkeyQuick: 'Alt+S', studyRemindMin: 30, provider: 'gemini', baseUrl: '', model: '', modelLists: {}, modelSelections: {}, explicitModelChoices: {}, autoName: true, autoLink: true, startOnLogin: true, keyEnc: '', keyPlain: '' };
 const cfgFile = () => path.join(app.getPath('userData'), 'config.json');
 function modelListKey(provider = cfg.provider, baseUrl = cfg.baseUrl) {
   return provider === 'openai-compatible' ? `openai-compatible:${String(baseUrl || '').trim().replace(/\/+$/, '')}` : 'gemini';
@@ -121,12 +121,13 @@ function applyStartOnLogin(enabled = cfg.startOnLogin) {
 }
 function getKey() { try { if (cfg.keyEnc && safeStorage.isEncryptionAvailable()) return safeStorage.decryptString(Buffer.from(cfg.keyEnc, 'base64')); } catch (e) {} return cfg.keyPlain || ''; }
 function setKey(k) { cfg.keyEnc = ''; cfg.keyPlain = ''; if (k) { try { if (safeStorage.isEncryptionAvailable()) cfg.keyEnc = safeStorage.encryptString(k).toString('base64'); else cfg.keyPlain = k; } catch (e) { cfg.keyPlain = k; } } saveCfg(); }
-const pubCfg = () => ({ root: cfg.root, hotkey: cfg.hotkey, hotkeyRegion: cfg.hotkeyRegion, hotkeyRegionOk, hotkeyAppend: cfg.hotkeyAppend, hotkeyAppendOk, provider: cfg.provider, baseUrl: cfg.baseUrl, model: cfg.model, modelList: activeModelList(), modelListLoaded: Object.prototype.hasOwnProperty.call(cfg.modelLists, modelListKey()), autoName: cfg.autoName, autoLink: cfg.autoLink !== false, startOnLogin: cfg.startOnLogin, startupSupported, startupEnabled, startupError, hasKey: !!getKey(), hotkeyOk });
+const pubCfg = () => ({ root: cfg.root, hotkey: cfg.hotkey, hotkeyRegion: cfg.hotkeyRegion, hotkeyRegionOk, hotkeyAppend: cfg.hotkeyAppend, hotkeyAppendOk, hotkeyQuick: cfg.hotkeyQuick, hotkeyQuickOk, studyRemindMin: cfg.studyRemindMin, provider: cfg.provider, baseUrl: cfg.baseUrl, model: cfg.model, modelList: activeModelList(), modelListLoaded: Object.prototype.hasOwnProperty.call(cfg.modelLists, modelListKey()), autoName: cfg.autoName, autoLink: cfg.autoLink !== false, startOnLogin: cfg.startOnLogin, startupSupported, startupEnabled, startupError, hasKey: !!getKey(), hotkeyOk });
 function registerHotkey() {
-  hotkeyOk = false; hotkeyRegionOk = false; hotkeyAppendOk = false; try { globalShortcut.unregisterAll(); } catch (e) {}
+  hotkeyOk = false; hotkeyRegionOk = false; hotkeyAppendOk = false; hotkeyQuickOk = false; try { globalShortcut.unregisterAll(); } catch (e) {}
   try { hotkeyOk = !!cfg.hotkey && globalShortcut.register(cfg.hotkey, startCapture); } catch (e) { hotkeyOk = false; }
   try { hotkeyRegionOk = !!cfg.hotkeyRegion && globalShortcut.register(cfg.hotkeyRegion, startRegionCapture); } catch (e) { hotkeyRegionOk = false; }
   try { hotkeyAppendOk = !!cfg.hotkeyAppend && globalShortcut.register(cfg.hotkeyAppend, () => startAppendCapture()); } catch (e) { hotkeyAppendOk = false; }
+  try { hotkeyQuickOk = !!cfg.hotkeyQuick && globalShortcut.register(cfg.hotkeyQuick, toggleQuick); } catch (e) { hotkeyQuickOk = false; }
 }
 
 // ---------- thư mục lịch sử (nguồn sự thật là File Explorer)
@@ -141,7 +142,7 @@ const hhmm = ms => { const d = new Date(ms); return `${String(d.getHours()).padS
 function sanitize(s) { s = String(s || '').replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '').slice(0, 80).trim(); if (!s || /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(s)) s = 'problem'; return s; }
 // meta.json chỉ giữ các trường app thực sự dùng, và bỏ giá trị rỗng (null, '', false, [], {}) cho gọn.
 const META_ORDER = ['createdAt', 'source', 'aiAnalyzed', 'pending', 'parentId', 'star', 'solved', 'solvedAt', 'verdicts', 'imgRot',
-  'site', 'title', 'url', 'urlSource', 'rating', 'ratingStatus', 'ratingEstimate', 'ratingEstimateStatus'];
+  'site', 'title', 'url', 'urlSource', 'rating', 'ratingStatus', 'ratingEstimate', 'ratingEstimateStatus', 'complexity', 'video', 'study'];
 const META_KEYS = new Set(META_ORDER);
 const emptyMetaValue = v => v === null || v === undefined || v === '' || v === false || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length);
 // Giữ đúng các trường app dùng, bỏ giá trị rỗng; riêng `url` luôn có mặt ("" khi chưa có link) để dễ thấy trong meta.json.
@@ -154,12 +155,14 @@ function uniqueDir(parent, base) { let n = 1, p = path.join(parent, base); while
 const VERDICTS = ['WA', 'TLE', 'RTE', 'MLE'];
 const imgOrd = n => { const x = /^problem(?:-(\d+))?\./i.exec(n); return x ? (x[1] ? +x[1] : 1) : 1000; };        // problem.png = ảnh 1, problem-2.png = ảnh 2, ...
 const imgSort = (a, b) => imgOrd(a) - imgOrd(b) || a.localeCompare(b, undefined, { numeric: true });
+const videoUrlOf = (dir, v) => { if (!v) return ''; if (/^https?:\/\//i.test(v)) return v; try { const f = path.join(dir, path.basename(v)); return pathToFileURL(f).href + '?t=' + Math.round(fs.statSync(f).mtimeMs); } catch (e) { return ''; } };
 function itemOf(dir, dayName, groupId = '') {
   let st; try { st = fs.statSync(dir); } catch (e) { return null; }
   let meta = readMeta(dir);
   if ((meta.parentId || '') !== groupId) meta = writeMeta(dir, { parentId: groupId });
   else if (!metaIsClean(meta)) meta = writeMeta(dir, {});
   if (meta.ratingEstimateStatus === 'pending' && !ratingDirs.has(dir) && !ratingWaiting.has(dir)) meta = writeMeta(dir, { ratingEstimateStatus: 'error' });   // app đóng giữa chừng: cho phép thử lại                      // dọn các trường thừa của meta.json cũ (tags, difficulty, ratingConfidence, ...)
+  if (meta.study && meta.study.running && meta.study.startedAt !== studyId) meta = writeMeta(dir, { study: { ...meta.study, running: false } });   // app closed while tracking: the heartbeat already holds the last time seen
   const files = [];
   for (const f of fs.readdirSync(dir)) { if (f === 'meta.json') continue; try { const s = fs.statSync(path.join(dir, f)); if (s.isFile()) files.push({ name: f, size: s.size, mtime: s.mtimeMs }); } catch (e) {} }
   const createdAt = meta.createdAt || st.birthtimeMs || st.mtimeMs, imgFiles = files.filter(f => IMG_EXT.test(f.name)).sort((a, b) => imgSort(a.name, b.name)), sols = files.filter(f => CODE_EXT.test(f.name)), real = sols.filter(f => f.size > 0);
@@ -171,7 +174,7 @@ function itemOf(dir, dayName, groupId = '') {
     img: imgs[0] || null, imgs, sols: sols.map(f => ({ name: f.name, size: f.size })), hasSol: real.length > 0,
     solved: !!meta.solved, verdicts: Array.isArray(meta.verdicts) ? VERDICTS.filter(v => meta.verdicts.includes(v)) : [],
     solvedAt: meta.solved ? (meta.solvedAt || (real.length ? Math.min(...real.map(f => f.mtime)) : createdAt)) : 0,
-    meta: { site: meta.site || '', title: meta.title || '', url: meta.url || '', urlSource: meta.urlSource || '', rating, ratingEstimate, ratingEstimateStatus: meta.ratingEstimateStatus || '', ratingStatus: meta.ratingStatus || '', star: !!meta.star, pending: !!meta.pending, parentId: groupId },
+    meta: { site: meta.site || '', title: meta.title || '', url: meta.url || '', urlSource: meta.urlSource || '', rating, ratingEstimate, ratingEstimateStatus: meta.ratingEstimateStatus || '', ratingStatus: meta.ratingStatus || '', star: !!meta.star, pending: !!meta.pending, parentId: groupId, complexity: meta.complexity || '', video: meta.video || '', videoUrl: videoUrlOf(dir, meta.video), study: meta.study || null },
     groupId };
 }
 function scan() {
@@ -208,7 +211,7 @@ function scan() {
   return { items, groups };
 }
 let watcher, wTimer;
-function watchRoot() { try { if (watcher) watcher.close(); } catch (e) {} watcher = null; try { fs.mkdirSync(cfg.root, { recursive: true }); watcher = fs.watch(cfg.root, { recursive: true }, () => { clearTimeout(wTimer); wTimer = setTimeout(() => send('history-changed'), 350); }); watcher.on('error', () => {}); } catch (e) {} }
+function watchRoot() { try { if (watcher) watcher.close(); } catch (e) {} watcher = null; try { fs.mkdirSync(cfg.root, { recursive: true }); watcher = fs.watch(cfg.root, { recursive: true }, () => { clearTimeout(wTimer); wTimer = setTimeout(() => { if (Date.now() > quietUntil) send('history-changed'); }, 350); }); watcher.on('error', () => {}); } catch (e) {} }
 const ok = async fn => { try { return await fn(); } catch (e) { return { error: String(e && e.message || e) }; } };
 ipcMain.handle('h-scan', () => scan());
 ipcMain.handle('h-read', (_, id) => ok(() => { const d = safeDir(id), r = {}; for (const ext of ['cpp', 'py']) { const f = path.join(d, 'solution.' + ext); r[ext] = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : null; } return r; }));
@@ -423,7 +426,7 @@ ipcMain.handle('h-del-image', (_, id, name) => ok(async () => {
   const f = path.join(safeDir(id), path.basename(String(name))); if (!IMG_EXT.test(f) || !fs.existsSync(f)) throw new Error('image not found');
   try { await shell.trashItem(f); } catch (e) { fs.rmSync(f, { force: true }); } send('history-changed'); return true;
 }));
-ipcMain.handle('h-meta', (_, id, patch) => ok(() => { const p = { ...(patch || {}) }; if (Object.prototype.hasOwnProperty.call(p, 'url')) p.urlSource = p.url ? 'manual' : ''; writeMeta(safeDir(id), p); return true; }));
+ipcMain.handle('h-meta', (_, id, patch) => ok(() => { const p = { ...(patch || {}) }; if (Object.prototype.hasOwnProperty.call(p, 'url')) p.urlSource = p.url ? 'manual' : ''; const d = safeDir(id); if (p.solved === true && studyId && (readMeta(d).study || {}).startedAt === studyId) stopStudy(true); writeMeta(d, p); return true; }));
 ipcMain.handle('h-delete', (_, id) => ok(async () => { const d = safeDir(id); try { await shell.trashItem(d); } catch (e) { fs.rmSync(d, { recursive: true, force: true }); } const par = path.dirname(d); try { if (DAY_RE.test(path.basename(par)) && !fs.readdirSync(par).length) fs.rmdirSync(par); } catch (e) {} return true; }));
 ipcMain.handle('h-delete-many', (_, ids) => ok(async () => {
   if (!Array.isArray(ids) || !ids.length || ids.length > 500) throw new Error('invalid selection');
@@ -567,7 +570,7 @@ ipcMain.handle('h-pickroot', async () => { const r = await dialog.showOpenDialog
 ipcMain.handle('cfg-get', () => pubCfg());
 ipcMain.handle('network-status', () => net.isOnline());
 ipcMain.handle('cfg-set', (_, p) => {
-  for (const k of ['hotkey', 'hotkeyRegion', 'hotkeyAppend', 'autoName', 'autoLink']) if (p && p[k] !== undefined) cfg[k] = p[k];
+  for (const k of ['hotkey', 'hotkeyRegion', 'hotkeyAppend', 'hotkeyQuick', 'autoName', 'autoLink']) if (p && p[k] !== undefined) cfg[k] = p[k];
   if (p && p.provider !== undefined) {
     const provider = p.provider === 'openai-compatible' ? 'openai-compatible' : 'gemini';
     if (provider !== cfg.provider) {
@@ -584,7 +587,7 @@ ipcMain.handle('cfg-set', (_, p) => {
     if (!startupSupported) startupError = 'Start at login is not supported on this platform.';
     else if (applyStartOnLogin(!!p.startOnLogin)) cfg.startOnLogin = !!p.startOnLogin;
   }
-  saveCfg(); if (p && (p.hotkey !== undefined || p.hotkeyRegion !== undefined || p.hotkeyAppend !== undefined)) { registerHotkey(); buildTray(); } return pubCfg();
+  saveCfg(); if (p && (p.hotkey !== undefined || p.hotkeyRegion !== undefined || p.hotkeyAppend !== undefined || p.hotkeyQuick !== undefined)) { registerHotkey(); buildTray(); } return pubCfg();
 });
 ipcMain.handle('key-set', (_, k) => { setKey(String(k || '').trim()); resetModelChoice(); saveCfg(); return pubCfg(); });
 
@@ -1136,7 +1139,7 @@ function finishCapture() { capturing = false; if (wasVisible && win && !win.isDe
 async function saveCapture(buf) {
   const now = Date.now(), dd = path.join(cfg.root, ymd(now)); fs.mkdirSync(dd, { recursive: true });
   const dir = uniqueDir(dd, `${hhmm(now)} - ${L().untitled}`); fs.mkdirSync(dir); fs.writeFileSync(path.join(dir, 'problem.png'), buf); lastDir = dir;
-  const ai = cfg.autoName && !!getKey() && !!cfg.model; writeMeta(dir, { createdAt: now, source: 'capture', pending: ai, aiAnalyzed: ai }); send('history-changed');
+  const ai = cfg.autoName && !!getKey() && !!cfg.model; writeMeta(dir, { createdAt: now, source: 'capture', pending: ai, aiAnalyzed: ai }); startStudy(dir); send('history-changed');
   showNotify('Algooly', L().saved + ': ' + path.basename(dir));
   let nm = path.basename(dir); if (ai) { try { nm = await autoNameDir(dir) || nm; } catch (e) { console.error('Automatic problem naming failed:', e); } }
   send('history-new', path.relative(cfg.root, path.join(dd, nm)).split(path.sep).join('/'), nm); send('history-changed'); return nm;
@@ -1228,6 +1231,140 @@ ipcMain.handle('copy-bg', async (_, src) => {
     const dst = path.join(dir, 'background-' + Date.now() + path.extname(src).toLowerCase()); fs.copyFileSync(src, dst); return pathToFileURL(dst).href;
   } catch (e) { return null; }
 });
+// ---------- Syntax check: real diagnostics from g++ (-fsyntax-only) / Python (compile) when installed. Nothing is executed or linked.
+const { spawn } = require('child_process');
+const PY_CHECK = "import sys,json\ntry:\n compile(sys.stdin.read(),'<solution>','exec');print('[]')\nexcept SyntaxError as e:\n print(json.dumps([{'line':e.lineno or 1,'col':e.offset or 1,'msg':e.msg}]))";
+function runTool(cmds, args, input, accept) { // first command that exists (and whose output is usable) wins
+  return new Promise(resolve => {
+    let i = 0;
+    const next = () => {
+      if (i >= cmds.length) return resolve(null);
+      const cmd = cmds[i++]; let out = '', err = '', done = false, p;
+      const fin = r => { if (done) return; done = true; clearTimeout(t); r && (!accept || accept(r)) ? resolve(r) : next(); };
+      try { p = spawn(cmd, args, { windowsHide: true, env: { ...process.env, LC_ALL: 'C', LANG: 'C', PYTHONIOENCODING: 'utf-8' } }); } catch (e) { return next(); }
+      const t = setTimeout(() => { try { p.kill(); } catch (e) {} }, 8000);
+      p.on('error', () => fin(null)); p.stdout.on('data', d => { out += d; }); p.stderr.on('data', d => { err += d; });
+      p.on('close', () => fin({ cmd, out, err })); p.stdin.on('error', () => {}); p.stdin.end(input);
+    };
+    next();
+  });
+}
+ipcMain.handle('h-check', async (_, lang, code) => {
+  code = String(code || ''); if (code.length > 300000) return { tool: '', diags: [] };
+  try {
+    if (lang === 'py') {
+      const r = await runTool(['python3', 'python', 'py'], ['-c', PY_CHECK], code, x => x.out.trim().startsWith('['));
+      return r ? { tool: 'Python', diags: JSON.parse(r.out.trim()) } : { tool: '', diags: [] };
+    }
+    const r = await runTool(['g++', 'clang++'], ['-fsyntax-only', '-w', '-fmax-errors=10', '-fno-diagnostics-color', '-std=c++17', '-x', 'c++', '-'], code);
+    if (!r) return { tool: '', diags: [] };
+    const diags = [], re = /^<stdin>:(\d+):(\d+): (?:fatal )?error: (.*)$/gm; let m;
+    while ((m = re.exec(r.err)) && diags.length < 20) diags.push({ line: +m[1], col: +m[2], msg: m[3] });
+    return { tool: r.cmd, diags };
+  } catch (e) { return { tool: '', diags: [] }; }
+});
+// ---------- Study timer. Stored per problem in meta.json, ready for analytics:
+//   study: { startedAt, totalMs, running, remindMin, sessions: [{ start, end }] }   (ms timestamps; totalMs = sum of sessions)
+// While running, the open session's `end` is a heartbeat refreshed every minute, so a crash loses at most a minute.
+let studyId = 0, studyDir = '', studyBase = 0, studyStart = 0, studyK = 0, studyBeatAt = 0, studyTimer = null, quietUntil = 0;
+const studyMs = s => (s.sessions || []).reduce((a, x) => a + Math.max(0, (x.end || x.start) - x.start), 0);
+const remindIdx = (ms, s) => s.remindMin > 0 ? Math.floor(ms / (s.remindMin * 60000)) : 0;
+const dur = (ms, u) => { const m = Math.floor(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` : `${m} ${u}`; };
+LBL.vi.studyMsg = (n, ms) => `Bạn đã làm "${n}" được ${dur(ms, 'phút')}`;
+LBL.en.studyMsg = (n, ms) => `You've been working on "${n}" for ${dur(ms, 'min')}`;
+LBL.ru.studyMsg = (n, ms) => `Вы работаете над «${n}» уже ${dur(ms, 'мин')}`;
+function findStudyDir(dir, depth = 4) { // the folder can be renamed or moved while tracking (auto-naming does it right after a capture): find it by its start time
+  let ents; try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return ''; }
+  if (ents.some(e => e.name === 'meta.json') && (readMeta(dir).study || {}).startedAt === studyId) return dir;
+  if (depth) for (const e of ents) if (e.isDirectory()) { const r = findStudyDir(path.join(dir, e.name), depth - 1); if (r) return r; }
+  return '';
+}
+const studyPath = () => (studyDir && (readMeta(studyDir).study || {}).startedAt === studyId) ? studyDir : (studyDir = findStudyDir(cfg.root));
+function stopStudy(silent) {
+  if (!studyId) return; clearInterval(studyTimer); studyTimer = null;
+  const dir = studyPath(), s = dir && readMeta(dir).study;
+  if (s && s.startedAt === studyId && s.sessions.length) { s.sessions[s.sessions.length - 1].end = Date.now(); s.running = false; s.totalMs = studyMs(s); writeMeta(dir, { study: s }); }
+  studyId = 0; studyDir = ''; if (!silent) send('history-changed');
+}
+function startStudy(dir) { // only one problem is tracked at a time; starting another one pauses the previous
+  stopStudy(true);
+  const now = Date.now(), m = readMeta(dir), s = m.study && Array.isArray(m.study.sessions) ? m.study : { startedAt: 0, sessions: [], remindMin: cfg.studyRemindMin };
+  if (!s.startedAt) s.startedAt = now;
+  s.sessions.push({ start: now, end: now }); s.running = true; s.totalMs = studyMs(s); writeMeta(dir, { study: s });
+  studyId = s.startedAt; studyDir = dir; studyBase = s.totalMs; studyStart = now; studyBeatAt = now; studyK = remindIdx(s.totalMs, s);
+  studyTimer = setInterval(studyBeat, 10000); send('history-changed');
+}
+function studyBeat() {
+  const dir = studyPath(); if (!dir) return stopStudy(true); // the problem was deleted
+  const s = readMeta(dir).study, now = Date.now(), el = studyBase + now - studyStart;
+  if (!s || !s.running || !s.sessions.length) return stopStudy(true);
+  if (now - studyBeatAt >= 60000) { studyBeatAt = now; s.sessions[s.sessions.length - 1].end = now; s.totalMs = studyMs(s); quietUntil = now + 700; writeMeta(dir, { study: s }); } // quiet: no UI refresh for a heartbeat
+  const k = remindIdx(el, s); if (k > studyK) showNotify('Algooly', L().studyMsg(path.basename(dir), el)); studyK = k;
+}
+ipcMain.handle('h-study', (_, id, action, val) => ok(() => {
+  const d = safeDir(id), s = readMeta(d).study, live = !!s && !!studyId && s.startedAt === studyId;
+  if (action === 'toggle') { if (live) stopStudy(); else startStudy(d); }
+  else if (action === 'remind') {
+    const n = Math.max(0, Math.min(1440, Math.round(Number(val)) || 0)), c = s || { startedAt: 0, totalMs: 0, running: false, sessions: [] };
+    c.remindMin = n; writeMeta(d, { study: c }); cfg.studyRemindMin = n; saveCfg(); if (live) studyK = remindIdx(studyBase + Date.now() - studyStart, c);
+  }
+  return true;
+}));
+// ---------- Lecture video: an uploaded file is copied into the problem folder as lecture.<ext>; a link is stored as-is
+const dropVideoFile = (d, v) => { if (v && !/^https?:\/\//i.test(v)) fs.rmSync(path.join(d, path.basename(v)), { force: true }); };
+ipcMain.handle('h-pick-video', (_, id) => ok(async () => {
+  const d = safeDir(id), r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'Video', extensions: ['mp4', 'webm', 'm4v', 'mov', 'ogv'] }] });
+  if (r.canceled || !r.filePaths[0]) return { canceled: true };
+  const name = 'lecture' + path.extname(r.filePaths[0]).toLowerCase(); dropVideoFile(d, readMeta(d).video);
+  await fs.promises.copyFile(r.filePaths[0], path.join(d, name)); writeMeta(d, { video: name }); return { name };
+}));
+ipcMain.handle('h-video-link', (_, id, url) => ok(() => {
+  let u; try { u = new URL(String(url).trim()); } catch (e) { throw new Error('bad link'); }
+  if (!/^https?:$/.test(u.protocol)) throw new Error('bad link');
+  const d = safeDir(id); dropVideoFile(d, readMeta(d).video); writeMeta(d, { video: u.href }); return true;
+}));
+ipcMain.handle('h-video-clear', (_, id) => ok(() => { const d = safeDir(id); dropVideoFile(d, readMeta(d).video); writeMeta(d, { video: '' }); return true; }));
+// ---------- QuickAlgo Snippets: import / export as a JSON file
+ipcMain.handle('snip-export', (_, json) => ok(async () => {
+  const r = await dialog.showSaveDialog(win, { defaultPath: 'quickalgo-snippets.json', filters: [{ name: 'JSON', extensions: ['json'] }] });
+  if (r.canceled || !r.filePath) return { canceled: true };
+  fs.writeFileSync(r.filePath, String(json)); return { ok: true };
+}));
+ipcMain.handle('snip-import', () => ok(async () => {
+  const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] });
+  if (r.canceled || !r.filePaths[0]) return { canceled: true };
+  return { text: fs.readFileSync(r.filePaths[0], 'utf8').slice(0, 5e6) };
+}));
+// ---------- QuickAlgo: global launcher (Alt+S by default), shown over any app
+const QA_W = 680, QA_H0 = 120; let qaWin = null;
+const isQuick = e => !!qaWin && !qaWin.isDestroyed() && e.sender === qaWin.webContents;
+function hideQuick() { if (qaWin && !qaWin.isDestroyed() && qaWin.isVisible()) qaWin.hide(); }
+function toggleQuick() {
+  if (TEST) return;
+  if (qaWin && !qaWin.isDestroyed() && qaWin.isVisible()) return hideQuick();
+  try {
+    if (!qaWin || qaWin.isDestroyed()) {
+      const n = qaWin = new BrowserWindow({ width: QA_W, height: QA_H0, frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false,
+        resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, show: false, webPreferences: prefs });
+      n.setAlwaysOnTop(true, 'screen-saver');
+      n.on('blur', hideQuick); n.on('closed', () => { if (qaWin === n) qaWin = null; });
+      n.loadFile(path.join(__dirname, 'renderer/quickalgo.html'));
+    }
+    const w = qaWin, open = () => {
+      if (w.isDestroyed()) return;
+      const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+      w.setBounds({ x: Math.round(wa.x + (wa.width - QA_W) / 2), y: Math.round(wa.y + wa.height * 0.16), width: QA_W, height: QA_H0 });
+      w.show(); w.focus(); w.webContents.send('qa-open');
+    };
+    w.webContents.isLoading() ? w.webContents.once('did-finish-load', open) : open();
+  } catch (e) { console.error('Could not open QuickAlgo:', e); }
+}
+ipcMain.handle('qa-hide', e => { if (isQuick(e)) hideQuick(); });
+ipcMain.handle('qa-size', (e, h) => { if (!isQuick(e) || !Number.isFinite(h)) return; qaWin.setBounds({ ...qaWin.getBounds(), height: Math.max(QA_H0, Math.min(640, Math.round(h))) }); });
+ipcMain.handle('qa-copy', (e, p) => {
+  if (!isQuick(e) || !p || typeof p.text !== 'string') return false;
+  clipboard.writeText(p.text); hideQuick(); showNotify('QuickAlgo', String(p.msg || '').slice(0, 200)); return true;
+});
 let networkTimer, lastNetworkState = null;
 function pollNetworkStatus() {
   const online = net.isOnline();
@@ -1241,5 +1378,5 @@ app.whenReady().then(() => {
   if (!TEST) { registerHotkey(); try { buildTray(); } catch (e) {} }
   if (process.env.ALGO_TEST_CAPTURE) setTimeout(() => saveCapture(fs.readFileSync(process.env.ALGO_TEST_CAPTURE)), 1500);
 });
-app.on('will-quit', () => { clearInterval(networkTimer); try { globalShortcut.unregisterAll(); } catch (e) {} });
+app.on('will-quit', () => { stopStudy(true); clearInterval(networkTimer); try { globalShortcut.unregisterAll(); } catch (e) {} });
 app.on('window-all-closed', () => { if (quitting || TEST) app.quit(); });

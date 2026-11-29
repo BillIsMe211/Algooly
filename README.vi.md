@@ -11,6 +11,7 @@ Algooly là ứng dụng desktop Electron để xem thư viện thuật toán l�
 - Sắp xếp lịch sử bằng thư mục, đánh dấu bài đã giải hoặc yêu thích, xuất các thư mục/bài đã chọn thành ZIP để chia sẻ.
 - Tùy chọn dùng Gemini hoặc API tương thích OpenAI để nhận diện thông tin bài, và ước lượng độ khó. Ứng dụng không tự chọn model AI: hãy tự chọn trong Cài đặt (nút `!` cạnh ô chọn model giải thích về gói dịch vụ và giới hạn rate limit).
 - Chuyển giao diện giữa tiếng Anh, tiếng Việt và tiếng Nga.
+- **QuickAlgo:** nhấn `Alt + S` từ bất kỳ ứng dụng nào để mở thanh tìm kiếm nổi, tìm thuật toán theo tên hoặc chủ đề (tìm gần đúng), nhấn `Enter` để chép code. Đổi phím tắt tại Cài đặt → Phím tắt.
 
 ## Cách hoạt động
 

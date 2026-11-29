@@ -46,13 +46,13 @@ window.History = (() => {
     const hg = $('#hgroups'); if (hg && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { hg.classList.remove('enter-slide'); void hg.offsetWidth; hg.classList.add('enter-slide'); }
   }
   const extName = n => { const e = (n.match(/\.(\w+)$/) || [, ''])[1].toLowerCase(); return { cpp: 'C++', cc: 'C++', cxx: 'C++', c: 'C', py: 'Py', java: 'Java', js: 'JS', kt: 'Kt', rs: 'Rust', go: 'Go', cs: 'C#' }[e] || e.toUpperCase(); };
-  function highlightedCode(value, lang) { if (value.length > 120000) return esc(value); try { return hljs.highlight(value, { language: lang === 'py' ? 'python' : 'cpp', ignoreIllegals: true }).value; } catch (e) { return esc(value); } }
+  function highlightedCode(value, lang) { if (value.length > 120000) return esc(value); try { return Syntax.html(value, lang); } catch (e) { return esc(value); } }
   function refreshSolutionSoon(ta) {
     if (solRenderCancel) solRenderCancel();
     const gutter = $('#hlines'), code = $('#hhl code');
     if (!ta || !gutter || !code) return;
     const value = ta.value, lines = lineCount(value);
-    if (gutter.textContent.split('\n').length !== lines) gutter.textContent = lineNumbers(lines);
+    if (gutter.textContent.split('\n').length !== lines) gutter.innerHTML = gutterHtml(lines);
     code.textContent = value;
     const render = () => {
       solRenderCancel = null;
@@ -104,7 +104,7 @@ window.History = (() => {
     api.on('history-new', (id, name) => { C.toast(T().capSaved(name)); });
     api.on('toast', m => C.toast(m));
     api.inv('cfg-get').then(c => { cfg = c; }); load();
-    document.addEventListener('click', onClick); document.addEventListener('dblclick', onDoubleClick); document.addEventListener('contextmenu', onCtx); document.addEventListener('input', onInput); document.addEventListener('change', onChange); document.addEventListener('keydown', onKey); document.addEventListener('focusout', onBlur);
+    document.addEventListener('click', onClick); document.addEventListener('dblclick', onDoubleClick); document.addEventListener('contextmenu', onCtx); document.addEventListener('input', onInput); document.addEventListener('change', onChange); document.addEventListener('keydown', onKey); document.addEventListener('focusout', onBlur); setInterval(tickStudy, 1000);
     document.addEventListener('wheel', onImageWheel, { passive: false }); document.addEventListener('pointerdown', onImageDown); document.addEventListener('pointermove', onImageMove); document.addEventListener('pointerup', onImageUp); document.addEventListener('pointercancel', onImageUp);
     document.addEventListener('pointerdown', onSelectionDown); document.addEventListener('pointermove', onSelectionMove); document.addEventListener('pointerup', onSelectionUp); document.addEventListener('pointercancel', onSelectionUp);
     document.addEventListener('dragstart', onDragStart); document.addEventListener('dragover', onDragOver); document.addEventListener('dragleave', onDragLeave); document.addEventListener('drop', onDrop); document.addEventListener('dragend', onDragEnd);
@@ -334,7 +334,7 @@ window.History = (() => {
   function closeDrawer() { flush(); cur = null; hs.sel = ''; api.inv('h-active', ''); imageState.fullscreen = false; imageState.drag = null; const d = $('#hdrawer'); if (d) { d.hidden = true; d.innerHTML = ''; } if (active) render(); }
   function drawerHead(i) {
     const t = T(), e = $('#hdHead'); if (!e) return; const sub = [i.meta.site, ratingDetails(i, t).label, i.day].filter(Boolean).join(' · ');
-    e.innerHTML = `<div class="hd-title"><b>${esc(i.name)}</b><span>${esc(sub)}</span></div><div class="hd-acts"><span class="vts">${TAGS.map(v => { const on = v === 'AC' ? !!i.solved : (i.verdicts || []).includes(v); return `<button class="vt ${v} ${on ? 'on' : ''}" data-hverdict="${v}" title="${VTITLE[v]}" aria-pressed="${on}">${v}</button>`; }).join('')}</span><button class="hb ${i.meta.star ? 'starred' : ''}" data-hact="star" title="${esc(i.meta.star ? t.unstar : t.star)}">${STAR}</button><button class="hb ic" data-hact="rename" title="${esc(t.rename)} (${esc(C.keyLabel('rename'))})" aria-label="${esc(t.rename)}"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M8.6 2.2l2.2 2.2M1.9 11.1l.6-2.5 6.7-6.7 1.9 1.9-6.7 6.7z"/></svg></button><button class="hb ic" data-hact="reveal" title="${esc(t.reveal)}" aria-label="${esc(t.reveal)}">${ICO.folder}</button><button class="hb" data-hmenu="${esc(i.id)}">${ICO.dots}</button><button class="hb" data-hact="closedr" aria-label="close">${ICO.x}</button></div>`;
+    e.innerHTML = `<div class="hd-title"><b>${esc(i.name)}</b><span>${esc(sub)}</span></div><div class="hd-acts">${studyHtml(i)}<span class="vts">${TAGS.map(v => { const on = v === 'AC' ? !!i.solved : (i.verdicts || []).includes(v); return `<button class="vt ${v} ${on ? 'on' : ''}" data-hverdict="${v}" title="${VTITLE[v]}" aria-pressed="${on}">${v}</button>`; }).join('')}</span><button class="hb ${i.meta.star ? 'starred' : ''}" data-hact="star" title="${esc(i.meta.star ? t.unstar : t.star)}">${STAR}</button><button class="hb ic" data-hact="rename" title="${esc(t.rename)} (${esc(C.keyLabel('rename'))})" aria-label="${esc(t.rename)}"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M8.6 2.2l2.2 2.2M1.9 11.1l.6-2.5 6.7-6.7 1.9 1.9-6.7 6.7z"/></svg></button><button class="hb ic" data-hact="reveal" title="${esc(t.reveal)}" aria-label="${esc(t.reveal)}">${ICO.folder}</button><button class="hb" data-hmenu="${esc(i.id)}">${ICO.dots}</button><button class="hb" data-hact="closedr" aria-label="close">${ICO.x}</button></div>`;
   }
   function drawerImg(i) {
     const e = $('#hdImg'); if (!e) return; const t = T(), imgs = i.imgs || [];
@@ -372,13 +372,75 @@ window.History = (() => {
   window.addEventListener('resize', () => { if (cur) updateImageView(); });
   function zoomImage(delta) { imageState.zoom = Math.max(0.5, Math.min(5, +(imageState.zoom + delta).toFixed(2))); updateImageView(); }
   function drawerSol() {
-    if (solRenderCancel) solRenderCancel(); solRenderCancel = null;
+    if (solRenderCancel) solRenderCancel(); solRenderCancel = null; const keep = $('#hvid'); diag = []; diagTool = '';   // keep a playing lecture video when only the language tab changes
     const e = $('#hdSol'); if (!e || !cur) return; const t = T(), i = byId(cur.id), c = cur.code, has = k => c[k] != null && String(c[k]).trim(), v = c[cur.lang] || '';
     const n = lineCount(v);
     e.innerHTML = `<div class="hsol-h"><b>${esc(t.solution)}</b><span class="seg2"><button data-hlang="cpp" class="${cur.lang === 'cpp' ? 'on' : ''}">C++${has('cpp') ? ' •' : ''}</button><button data-hlang="py" class="${cur.lang === 'py' ? 'on' : ''}">Python${has('py') ? ' •' : ''}</button></span><span class="sp"></span>${i && !i.hasSol && !has(cur.lang) ? `<span class="hs red">${esc(t.noSolution)}</span>` : ''}</div>
-    <div class="hed"><div id="hlines" class="gut">${lineNumbers(n)}</div><div class="hcode"><pre id="hhl" class="hhl" aria-hidden="true"><code class="hljs">${highlightedCode(v, cur.lang)}</code></pre><textarea id="hta" class="hta" aria-label="${esc(t.solution)}" spellcheck="false" wrap="off" autocomplete="off" placeholder="${esc(cur.lang === 'py' ? '# …' : '// …')}">${esc(v)}</textarea></div></div>`;
+    <div class="hchk" id="hdchk" hidden></div><div class="hed"><div id="hlines" class="gut">${gutterHtml(n)}</div><div class="hcode"><div id="hdiag" class="hdiag" aria-hidden="true"></div><pre id="hhl" class="hhl" aria-hidden="true"><code class="hljs">${highlightedCode(v, cur.lang)}</code></pre><textarea id="hta" class="hta" aria-label="${esc(t.solution)}" spellcheck="false" wrap="off" autocomplete="off" placeholder="${esc(cur.lang === 'py' ? '# …' : '// …')}">${esc(v)}</textarea></div></div>${i ? solFooter(i) : ''}`;
+    if (keep && $('#hvid')) $('#hvid').replaceWith(keep);
+    scheduleCheck(true);
   }
-  async function flush() { if (!cur || !cur.dirty) return; clearTimeout(saveT); cur.dirty = false; const r = await api.inv('h-write', cur.id, cur.lang, cur.code[cur.lang] || ''); if (r && r.error) C.toast(T().saveFail + ': ' + r.error); }
+  // ---------- syntax check: instant structural check (no toolchain needed) + real compiler diagnostics from the main process
+  let diag = [], diagTool = '', chkT = null, chkSeq = 0;
+  const quickCheck = (src, lang) => Syntax.check(src, lang, T());
+  const gutterHtml = n => { const bad = new Set(diag.map(d => d.line)); let h = ''; for (let k = 1; k <= n; k++) h += (k > 1 ? '\n' : '') + (bad.has(k) ? `<b class="er">${k}</b>` : k); return h; };
+  const vcol = (text, col) => { let v = 0; for (let k = 0; k < Math.min(col - 1, text.length); k++) v += text[k] === '\t' ? 4 - v % 4 : 1; return v; };
+  function paintDiag() {
+    const ta = $('#hta'), box = $('#hdiag'), bar = $('#hdchk'); if (!ta || !box || !bar) return;
+    const lines = ta.value.split('\n'), t = T(), has = ta.value.trim().length > 0, g = $('#hlines'); if (g) g.innerHTML = gutterHtml(lines.length);
+    box.innerHTML = diag.map(d => { const ln = Math.min(d.line, lines.length), text = lines[ln - 1] || '', tok = (/^\w+|^\S/.exec(text.slice(d.col - 1)) || [''])[0].length; return `<div class="hdl" style="top:${(ln - 1) * 18}px"><i style="left:${vcol(text, d.col)}ch;width:${Math.max(1, tok)}ch"></i></div>`; }).join('');
+    bar.hidden = !has;
+    bar.innerHTML = !diag.length ? `<span class="hchk-ok">✓ ${esc(t.chkOk)}</span><small>${esc(diagTool || t.chkQuick)}</small>`
+      : `<button class="hchk-b" data-hjump="${diag[0].line}" title="${esc(t.chkJump)}"><b>✕ ${diag.length} ${esc(diag.length === 1 ? t.chkError : t.chkErrors)}</b><span>${esc(t.chkLine)} ${diag[0].line}: ${esc(diag[0].msg)}</span></button>`;
+  }
+  async function runCheck() {
+    const ta = $('#hta'); if (!ta || !cur) return; const code = ta.value, lang = cur.lang, seq = ++chkSeq;
+    diag = code.trim() ? quickCheck(code, lang) : []; diagTool = ''; paintDiag(); if (!code.trim()) return;
+    const r = await api.inv('h-check', lang, code);
+    if (seq !== chkSeq || !r || r.error || !r.tool || !$('#hta') || $('#hta').value !== code) return; // no compiler found: keep the quick check
+    diag = r.diags; diagTool = r.tool === 'Python' ? 'Python' : r.tool; paintDiag();
+  }
+  const scheduleCheck = fast => { clearTimeout(chkT); chkT = setTimeout(runCheck, fast ? 60 : 900); };
+  function jumpToLine(n) {
+    const ta = $('#hta'), ed = $('.hed'); if (!ta) return; const v = ta.value; let idx = 0; for (let k = 1; k < n; k++) { const j = v.indexOf('\n', idx); if (j < 0) break; idx = j + 1; }
+    ta.focus(); ta.setSelectionRange(idx, idx); if (ed) ed.scrollTop = Math.max(0, (n - 3) * 18);
+  }
+  // ---------- complexity + lecture video (bottom of the solution panel) and the study timer (drawer header)
+  const I_PLAY = '<svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M3 1.8v8.4L10 6z"/></svg>', I_PAUSE = '<svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect x="2.5" y="2" width="2.6" height="8" rx=".8"/><rect x="6.9" y="2" width="2.6" height="8" rx=".8"/></svg>';
+  const I_BELL = '<svg width="12" height="12" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9.5h7l-1-1.4V5.6a2.5 2.5 0 0 0-5 0v2.5zM5.5 11a1.1 1.1 0 0 0 2 0"/></svg>', I_X = '<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2 2l6 6M8 2l-6 6"/></svg>';
+  const I_EXT = '<svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5H2.5v7h7V7M7 2.5h2.5V5M9.5 2.5L5.5 6.5"/></svg>';
+  const YT = /^(?:https?:\/\/)?(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{11})/i;
+  let cxT = null, cxPending = null;
+  function flushCx() { clearTimeout(cxT); cxT = null; if (cxPending) { const p = cxPending; cxPending = null; api.inv('h-meta', p.id, { complexity: p.v }); } }
+  function videoHtml(i) {
+    const t = T(), v = i.meta.video; if (!v) return `<button class="hvid-add" data-hvid="add">${I_PLAY}<span>${esc(t.videoAdd)}</span></button>`;
+    const yt = YT.exec(v), web = /^https?:\/\//i.test(v);
+    const player = yt ? `<iframe src="https://www.youtube-nocookie.com/embed/${yt[1]}" allow="fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>` : `<video src="${esc(i.meta.videoUrl)}" controls preload="metadata"></video>`;
+    return `<div class="hvid-box">${player}<span class="hvid-tools">${web ? `<button class="hb ic" data-hvid="ext" title="${esc(t.videoOpenExt)}" aria-label="${esc(t.videoOpenExt)}">${I_EXT}</button>` : ''}<button class="hb ic" data-hvid="del" title="${esc(t.videoRemove)}" aria-label="${esc(t.videoRemove)}">${I_X}</button></span></div>`;
+  }
+  function solFooter(i) {
+    const t = T(), v = cur && cur.cx != null ? cur.cx : (i.meta.complexity || '');
+    return `<div class="hsol-f"><label class="hcx"><span>${esc(t.fComplexity)}</span><input id="hcx" list="hcxl" value="${esc(v)}" placeholder="${esc(t.complexityPh)}" autocomplete="off" spellcheck="false"><datalist id="hcxl">${C.complexities().map(x => `<option value="${esc(x)}">`).join('')}</datalist></label><div class="hvid" id="hvid">${videoHtml(i)}</div></div>`;
+  }
+  async function refreshVideo() { await load(); const i = cur && byId(cur.id), e = $('#hvid'); if (i && e) e.innerHTML = videoHtml(i); }
+  async function videoAct(a, x) {
+    const i = cur && byId(cur.id); if (!i) return; const t = T(), id = cur.id;
+    if (a === 'ext') return api.openExt(i.meta.video);
+    if (a === 'del') { await api.inv('h-video-clear', id); return refreshVideo(); }
+    const r = x.getBoundingClientRect();
+    C.menu(r.left, r.top - 4, [
+      { label: t.videoUpload, run: async () => { C.toast(t.videoCopying); const res = await api.inv('h-pick-video', id); if (res && res.error) C.toast(res.error); await refreshVideo(); } },
+      { label: t.videoLink, run: async () => { const u = await C.ask(t.videoLinkPrompt); if (!u) return; const res = await api.inv('h-video-link', id, u); if (res && res.error) return C.toast(t.videoBad); await refreshVideo(); } }
+    ]);
+  }
+  const clock = ms => { const s = Math.floor(ms / 1000); return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(n => String(n).padStart(2, '0')).join(':'); };
+  function studyElapsed(i) { const s = i.meta.study; if (!s) return 0; const last = (s.sessions || []).slice(-1)[0]; return (s.totalMs || 0) + (s.running && last ? Math.max(0, Date.now() - (last.end || last.start)) : 0); }
+  function studyHtml(i) {
+    const t = T(), s = i.meta.study, on = !!(s && s.running), min = s && s.remindMin != null ? s.remindMin : (cfg.studyRemindMin != null ? cfg.studyRemindMin : 30);
+    return `<span class="hstudy ${on ? 'on' : ''}"><button class="hb ic" data-hstudy="toggle" title="${esc(on ? t.studyPause : t.studyStart)}" aria-label="${esc(on ? t.studyPause : t.studyStart)}" aria-pressed="${on}">${on ? I_PAUSE : I_PLAY}</button><b id="hdTimer">${clock(studyElapsed(i))}</b><label class="hremind" title="${esc(t.studyRemindTip)}">${I_BELL}<input id="hdRemind" type="number" min="0" max="1440" step="1" value="${min}" aria-label="${esc(t.studyRemindTip)}"><small>${esc(t.minShort)}</small></label></span>`;
+  }
+  function tickStudy() { const e = $('#hdTimer'), i = e && cur && byId(cur.id); if (i) e.textContent = clock(studyElapsed(i)); }
+  async function flush() { flushCx(); if (!cur || !cur.dirty) return; clearTimeout(saveT); cur.dirty = false; const r = await api.inv('h-write', cur.id, cur.lang, cur.code[cur.lang] || ''); if (r && r.error) C.toast(T().saveFail + ': ' + r.error); }
   // ---------- hành động
   async function importSolution(id) {
     const i = byId(id); if (!i) return; const r = await api.inv('h-pick-solution', id);
@@ -583,6 +645,9 @@ window.History = (() => {
       if (a === 'full') { imageState.fullscreen = !imageState.fullscreen; return updateImageView(); }
       if (a === 'add') return addImageMenu(x); if (a === 'del') return deleteImage(); if (a === 'rot') return rotateImage(e.shiftKey ? -1 : 1); }
     if ((x = g('[data-image-nav]'))) return navImage(+x.dataset.imageNav);
+    if ((x = g('[data-hjump]'))) return jumpToLine(+x.dataset.hjump);
+    if ((x = g('[data-hstudy]'))) { if (cur) api.inv('h-study', cur.id, 'toggle'); return; }
+    if ((x = g('[data-hvid]'))) return videoAct(x.dataset.hvid, x);
     if ((x = g('[data-hlang]'))) { flush().then(() => { cur.lang = x.dataset.hlang; C.S.codeLang = cur.lang; drawerSol(); }); return; }
     if ((x = g('[data-hday]'))) { hs.collapsed[x.dataset.hday] = !hs.collapsed[x.dataset.hday]; return render(); }
   }
@@ -681,7 +746,8 @@ window.History = (() => {
   function onDragEnd() { dragSource = null; document.querySelectorAll('.hfolder.drop-target,.h-tree-node.drop-target,.h-table-folder.drop-target,.hcard.drop-target,.hcrumb.drop-target').forEach(el => el.classList.remove('drop-target')); }
   function onInput(e) {
     const t = e.target; if (t.id === 'hq') { hs.q = t.value; return render(); }
-    if (t.id === 'hta' && cur) { cur.code[cur.lang] = t.value; cur.dirty = true; refreshSolutionSoon(t); clearTimeout(saveT); saveT = setTimeout(flush, 500); }
+    if (t.id === 'hcx' && cur) { cur.cx = t.value; cxPending = { id: cur.id, v: t.value.trim() }; clearTimeout(cxT); cxT = setTimeout(flushCx, 400); return; }
+    if (t.id === 'hta' && cur) { cur.code[cur.lang] = t.value; cur.dirty = true; refreshSolutionSoon(t); scheduleCheck(); clearTimeout(saveT); saveT = setTimeout(flush, 500); }
   }
   function onImageWheel(e) { if (!e.target.closest('.hpimg-wrap')) return; e.preventDefault(); zoomImage(e.deltaY < 0 ? .15 : -.15); }
   // ---------- kéo (pan) ảnh: hoạt động ở mọi mức zoom, mượt (gộp theo khung hình), không kéo ảnh ra khỏi khung
@@ -719,7 +785,8 @@ window.History = (() => {
     imageState.drag = null;
   }
   async function onChange(e) {
-    const t = e.target; if (t.id === 'hSite') { hs.site = t.value; return render(); } if (t.id === 'hStatus') { hs.status = t.value; return render(); } if (t.id === 'hRange') { hs.range = t.value; return render(); }
+    const t = e.target; if (t.id === 'hdRemind' && cur) { const v = Math.max(0, Math.min(1440, Math.round(+t.value) || 0)); t.value = v; cfg.studyRemindMin = v; await api.inv('h-study', cur.id, 'remind', v); return; }
+    if (t.id === 'hSite') { hs.site = t.value; return render(); } if (t.id === 'hStatus') { hs.status = t.value; return render(); } if (t.id === 'hRange') { hs.range = t.value; return render(); }
   }
   async function onBlur(e) {
     if (e.target.id !== 'hta' || !cur) return; await flush();

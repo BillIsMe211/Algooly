@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' file: data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' file: data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; media-src 'self' file: https:; frame-src https://www.youtube-nocookie.com; script-src 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Algooly</title>
 <script src="theme-init.js"></script>
@@ -29,6 +29,7 @@
       <div id="searchbox"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="5.5"/><path d="M12.2 12.2L16 16"/></svg><input id="q" type="text" spellcheck="false" autocomplete="off"><kbd>Ctrl + K</kbd></div>
       <div id="filters"></div>
       <div id="hview"></div>
+      <div id="sview"></div>
       <div id="split">
         <section id="list"><div class="lhead"><b id="count"></b><button id="addAlgo" class="addbtn" hidden></button><label id="sortWrap"><select id="sort"></select></label></div><div id="cards"></div></section>
         <div id="gutter" title="⟷"></div><section id="detail"></section>
@@ -46,6 +47,8 @@
 <script src="../vendor/katex/katex.min.js"></script>
 <script src="../vendor/hljs/highlight.min.js"></script>
 <script src="i18n.js"></script>
+<script src="syntax.js"></script>
 <script src="history.js"></script>
+<script src="snippets.js"></script>
 <script src="app.js"></script>
 </body></html>

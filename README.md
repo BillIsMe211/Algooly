@@ -11,6 +11,7 @@ Algooly is an Electron desktop app for browsing a built-in competitive-programmi
 - Organize history in folders, mark problems solved or starred, and share selected folders/problems as ZIP archives.
 - Optionally use Gemini or an OpenAI-compatible provider to identify problem details, and estimate difficulty. No AI model is selected by default: pick one yourself in Settings (the `!` button next to the selector explains plan and rate-limit caveats).
 - Switch the interface between English, Vietnamese, and Russian.
+- **QuickAlgo:** press `Alt + S` from any app to open a floating search bar, find an algorithm by name or category (fuzzy), and press `Enter` to copy its code. Rebind it in Settings → Shortcuts.
 
 ## How it works
 

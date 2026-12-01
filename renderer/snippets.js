@@ -1,8 +1,8 @@
-// QuickAlgo Snippets: your own code snippets, shown in QuickAlgo (Alt+S) next to library algorithms.
+// QuickAlgo Snippets: standalone code snippets used by QuickAlgo (Alt+S).
 // Stored in the app settings (S.snippets), which the QuickAlgo window reads. Editor = same overlay technique and
 // syntax checking as the problem solution editor.
 window.Snippets = (() => {
-  let C, api, built = false, active = false, sel = '', q = '', diag = [], diagTool = '', chkT = null, chkSeq = 0, saveT = null;
+  let C, api, built = false, active = false, sel = '', q = '', diag = [], diagTool = '', chkT = null, chkSeq = 0, saveT = null, expFmt = 'json';
   const $ = s => document.querySelector(s), T = () => C.T(), esc = s => C.esc(s), list = () => C.S.snippets;
   const fold = s => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
   const LANGS = ['cpp', 'py', 'text'], label = l => l === 'cpp' ? 'C++' : l === 'py' ? 'Python' : T().snPlain;
@@ -12,12 +12,29 @@ window.Snippets = (() => {
   const ic = d => `<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const I = { plus: ic('<path d="M7 2.5v9M2.5 7h9"/>'), imp: ic('<path d="M7 2v7M4.2 6.4L7 9.2l2.8-2.8M2.5 11.5h9"/>'), exp: ic('<path d="M7 9.2V2.2M4.2 4.8L7 2l2.8 2.8M2.5 11.5h9"/>'), dup: ic('<rect x="4.5" y="4.5" width="7" height="7" rx="1.4"/><path d="M9.5 4.5V3.4a1 1 0 0 0-1-1H3.4a1 1 0 0 0-1 1v5.1a1 1 0 0 0 1 1h1.1"/>'), del: ic('<path d="M2.4 3.6h9.2M5.4 3.6V2.3h3.2v1.3M3.6 3.6l.5 8h5.8l.5-8M5.8 6v3.6M8.2 6v3.6"/>') };
 
-  const seed = () => [
-    { name: 'Fast I/O', keys: 'io, fastio, template', lang: 'cpp', code: '#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    return 0;\n}\n' },
-    { name: 'Modular power', keys: 'pow, mod, binpow', lang: 'cpp', code: 'long long power(long long a, long long b, long long mod) {\n    long long r = 1 % mod;\n    for (a %= mod; b > 0; b >>= 1, a = a * a % mod)\n        if (b & 1) r = r * a % mod;\n    return r;\n}\n' },
-    { name: 'DSU', keys: 'union, find, dsu', lang: 'cpp', code: 'struct DSU {\n    vector<int> p;\n    DSU(int n) : p(n) { iota(p.begin(), p.end(), 0); }\n    int find(int x) { return p[x] == x ? x : p[x] = find(p[x]); }\n    bool unite(int a, int b) { a = find(a); b = find(b); if (a == b) return false; p[a] = b; return true; }\n};\n' },
-    { name: 'Fast input', keys: 'io, input', lang: 'py', code: 'import sys\ninput = sys.stdin.readline\n' }
-  ].map(s => ({ id: uid(), on: true, ...s }));
+  const seed = () => [{
+    id: uid(),
+    on: true,
+    name: 'C++ Template',
+    keys: 'template, io, fastio, freopen, cpp',
+    lang: 'cpp',
+    code: [
+      '#include <bits/stdc++.h>',
+      'using namespace std;',
+      '',
+      'int main() {',
+      '    ios_base::sync_with_stdio(false);',
+      '    cin.tie(nullptr);',
+      '#ifndef ONLINE_JUDGE',
+      '    freopen("input.txt", "r", stdin);',
+      '    freopen("output.txt", "w", stdout);',
+      '#endif',
+      '',
+      '    return 0;',
+      '}',
+      ''
+    ].join('\n')
+  }];
 
   // ---------- list
   function renderRows() {
@@ -74,7 +91,7 @@ window.Snippets = (() => {
   function render() {
     const e = $('#sview'); if (!e) return; const t = T();
     if (!sel || !cur()) sel = list()[0] ? list()[0].id : '';
-    e.innerHTML = `<div class="sn"><aside class="sn-side"><div class="sn-top"><input id="snq" class="sn-in" placeholder="${esc(t.snSearch)}" value="${esc(q)}" autocomplete="off" spellcheck="false"><button class="hb ic" data-sn="new" title="${esc(t.snNew)}" aria-label="${esc(t.snNew)}">${I.plus}</button></div><div class="sn-count" id="snCount"></div><div class="sn-rows" id="snRows" role="listbox"></div><div class="sn-foot"><button class="hb" data-sn="import">${I.imp}<span>${esc(t.snImport)}</span></button><button class="hb" data-sn="export">${I.exp}<span>${esc(t.snExport)}</span></button></div></aside><section class="sn-main" id="snMain"></section></div>`;
+    e.innerHTML = `<div class="sn"><aside class="sn-side"><div class="sn-top"><input id="snq" class="sn-in" placeholder="${esc(t.snSearch)}" value="${esc(q)}" autocomplete="off" spellcheck="false"><button class="hb ic" data-sn="new" title="${esc(t.snNew)}" aria-label="${esc(t.snNew)}">${I.plus}</button></div><div class="sn-count" id="snCount"></div><div class="sn-rows" id="snRows" role="listbox"></div><div class="sn-foot"><button class="hb" data-sn="import">${I.imp}<span>${esc(t.snImport)}</span></button><span class="sel sn-exp-sel"><select id="snExpFmt" aria-label="Export format">${['json', 'md', 'txt'].map(f => `<option value="${f}" ${expFmt === f ? 'selected' : ''}>.${f}</option>`).join('')}</select></span><button class="hb" data-sn="export">${I.exp}<span>${esc(t.snExport)}</span></button></div></aside><section class="sn-main" id="snMain"></section></div>`;
     renderRows(); renderEditor();
   }
 
@@ -93,13 +110,42 @@ window.Snippets = (() => {
     list().splice(list().indexOf(s) + 1, 0, c); sel = c.id; flush(); render(); C.renderChrome();
   }
   async function exportAll() {
-    const r = await api.inv('snip-export', JSON.stringify({ app: 'Algooly', type: 'quickalgo-snippets', version: 1, snippets: list() }, null, 2));
+    const fmt = ($('#snExpFmt') && $('#snExpFmt').value) || expFmt || 'json';
+    let out = '';
+    if (fmt === 'md') {
+      out = list().map(s => `## ${s.name || T().snUntitled}\n${s.keys ? `_${s.keys}_\n` : ''}\n\`\`\`${s.lang === 'py' ? 'python' : s.lang === 'text' ? 'txt' : 'cpp'}\n${String(s.code || '').trimEnd()}\n\`\`\`\n`).join('\n');
+    } else if (fmt === 'txt') {
+      out = list().map(s => `=== ${s.name || T().snUntitled} [${label(s.lang)}] ===\n${s.keys ? `Keys: ${s.keys}\n` : ''}\n${String(s.code || '').trimEnd()}\n`).join('\n\n');
+    } else {
+      out = JSON.stringify({ app: 'Algooly', type: 'quickalgo-snippets', version: 1, snippets: list() }, null, 2);
+    }
+    const r = await api.inv('snip-export', out, fmt);
     if (r && r.ok) C.toast(T().snExported); else if (r && r.error) C.toast(r.error);
+  }
+  function parseSnippetImport(res) {
+    const raw = String((res && res.text) || '').replace(/^\uFEFF/, '');
+    if (!raw.trim()) return [];
+    try {
+      const data = JSON.parse(raw);
+      const arr = Array.isArray(data) ? data : data && Array.isArray(data.snippets) ? data.snippets : null;
+      if (arr) return arr;
+    } catch (e) {}
+    const ext = String((res && res.ext) || '').toLowerCase();
+    const mapLang = l => /^(py|python)$/.test(l) ? 'py' : /^(cpp|c\+\+|cc|cxx|c|h|hpp)$/.test(l) ? 'cpp' : 'text';
+    if (ext === 'md' || /```/.test(raw)) {
+      const out = [], re = /(?:^|\n)##\s+([^\n]+)\n(?:_([^\n]+)_\n)?[\s\S]*?```([a-z0-9_+.-]*)\r?\n([\s\S]*?)```/gi;
+      let m;
+      while ((m = re.exec(raw))) {
+        out.push({ name: m[1].trim(), keys: (m[2] || '').trim(), lang: mapLang(String(m[3] || '').toLowerCase()), code: m[4], on: true });
+      }
+      if (out.length) return out;
+    }
+    const baseName = String((res && res.name) || '').replace(/\.[^.]+$/, '') || T().snUntitled;
+    return [{ name: baseName, keys: ext || '', lang: mapLang(ext), code: raw, on: true }];
   }
   async function importAll() {
     const r = await api.inv('snip-import'); if (!r || r.canceled) return; if (r.error) return C.toast(r.error);
-    let data; try { data = JSON.parse(r.text); } catch (e) { return C.toast(T().snImportBad); }
-    const arr = Array.isArray(data) ? data : data && Array.isArray(data.snippets) ? data.snippets : [];
+    const arr = parseSnippetImport(r);
     let n = 0;
     for (const x of arr) {
       if (!x || typeof x.code !== 'string' || typeof x.name !== 'string') continue;
@@ -125,7 +171,10 @@ window.Snippets = (() => {
     if (t.id === 'snKeys') { s.keys = t.value; renderRows(); return save(); }
     if (t.id === 'snTa') { s.code = t.value; paintCode(); scheduleCheck(); save(); }
   }
-  function onChange(e) { const s = cur(); if (e.target.id === 'snOn' && s) { s.on = e.target.checked; flush(); renderRows(); } }
+  function onChange(e) {
+    if (e.target.id === 'snExpFmt') { expFmt = e.target.value; return; }
+    const s = cur(); if (e.target.id === 'snOn' && s) { s.on = e.target.checked; flush(); renderRows(); }
+  }
   function onKey(e) {
     if (e.target.id !== 'snTa') return;
     if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) { // indent with 4 spaces instead of leaving the editor

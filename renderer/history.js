@@ -1,16 +1,17 @@
 window.History = (() => {
   let C, api, list = [], groups = [], cfg = { hotkey: 'Ctrl+Alt+S' }, active = false, built = false, cur = null, saveT = null, solRenderCancel = null, dragSource = null;
   let imageState = { id: '', zoom: 1, x: 0, y: 0, fullscreen: false, drag: null, idx: 0, n: 0 };
-  const hs = { q: '', site: '', status: '', range: '', sortKey: 'created', sortDir: 'desc', collapsed: {}, dateCollapsed: {}, statsOpen: false, sel: '', selected: [], anchor: null, marquee: null, currentGroupId: '' };
+  const hs = { q: '', site: '', status: '', range: '', sortKey: 'created', sortDir: 'desc', collapsed: {}, dateCollapsed: {}, sel: '', selected: [], anchor: null, marquee: null, currentGroupId: '' };
   let folderClipboard = { mode: '', entries: [] };
   const $ = s => document.querySelector(s), esc = s => C.esc(s), T = () => C.T(), LOC = () => ({ vi: 'vi-VN', en: 'en-US', ru: 'ru-RU' }[C.S.lang] || 'vi-VN');
   const FOLDER = '<svg class="fico" viewBox="0 0 48 38" width="38" height="30"><path class="fb" d="M2 7a4 4 0 014-4h11l5 5h20a4 4 0 014 4v21a4 4 0 01-4 4H6a4 4 0 01-4-4z" fill="#b6d1fb"/><rect class="fp" x="8" y="9" width="32" height="20" rx="2.5" fill="#fff"/><path class="ff" d="M2 14a4 4 0 014-4h36a4 4 0 014 4v18a4 4 0 01-4 4H6a4 4 0 01-4-4z" fill="#cfe0fd"/></svg>';
   const CHECK = '<svg class="ck" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.6 6.4l2.3 2.3 4.5-5"/></svg>';
   const stOf = i => i.solved ? 'solved' : '';
   const TAGS = ['AC', 'WA', 'TLE', 'RTE', 'MLE'], VERDICTS = ['WA', 'TLE', 'RTE', 'MLE'], VTITLE = { AC: 'Accepted', WA: 'Wrong Answer', TLE: 'Time Limit Exceeded', RTE: 'Runtime Error', MLE: 'Memory Limit Exceeded' };
+  const vLabel = v => (C && C.verdictLabel ? C.verdictLabel(v) : v);
   const STAR = '<svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M7 1.6l1.6 3.4 3.7.5-2.7 2.6.7 3.7L7 10.1 3.7 11.8l.7-3.7L1.7 5.5 5.4 5z"/></svg>';
   const SVG = d => `<svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
-  const ICO = { dots: '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3.5" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.5" cy="8" r="1.3"/></svg>', stats: SVG('<path d="M2 11.5V8M5.5 11.5V4.5M9 11.5V6.5M12.5 11.5V2.5"/>'), zip: SVG('<path d="M3 1.5h5l2.5 2.5v7.8H3zM8 1.5V4h2.5M5 5.5h3M5 7.5h3M6.5 9.5v1.7M5.5 11.2h2"/>'), x: SVG('<path d="M2.5 2.5l8 8M10.5 2.5l-8 8"/>'), folder: SVG('<path d="M1.5 3.8A1.3 1.3 0 012.8 2.5h2.6l1.2 1.4h3.6a1.3 1.3 0 011.3 1.3v4.6a1.3 1.3 0 01-1.3 1.3H2.8a1.3 1.3 0 01-1.3-1.3z"/>'), file: SVG('<path d="M3 1.8h4.5l2.5 2.5v7.9H3zM7.5 1.8v2.5H10M4.7 7h3.6M4.7 9h3.6"/>'), plus: SVG('<path d="M6.5 2.5v8M2.5 6.5h8"/>'), spark: SVG('<path d="M6.5 1.5l1.2 3.3 3.3 1.2-3.3 1.2-1.2 3.3-1.2-3.3L2 6l3.3-1.2z"/>'), cal: '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.8" y="2.8" width="10.4" height="9.4" rx="1.6"/><path d="M1.8 5.8h10.4M4.6 1.6v2.4M9.4 1.6v2.4"/></svg>' };
+  const ICO = { dots: '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3.5" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.5" cy="8" r="1.3"/></svg>', zip: SVG('<path d="M3 1.5h5l2.5 2.5v7.8H3zM8 1.5V4h2.5M5 5.5h3M5 7.5h3M6.5 9.5v1.7M5.5 11.2h2"/>'), x: SVG('<path d="M2.5 2.5l8 8M10.5 2.5l-8 8"/>'), folder: SVG('<path d="M1.5 3.8A1.3 1.3 0 012.8 2.5h2.6l1.2 1.4h3.6a1.3 1.3 0 011.3 1.3v4.6a1.3 1.3 0 01-1.3 1.3H2.8a1.3 1.3 0 01-1.3-1.3z"/>'), file: SVG('<path d="M3 1.8h4.5l2.5 2.5v7.9H3zM7.5 1.8v2.5H10M4.7 7h3.6M4.7 9h3.6"/>'), plus: SVG('<path d="M6.5 2.5v8M2.5 6.5h8"/>'), spark: SVG('<path d="M6.5 1.5l1.2 3.3 3.3 1.2-3.3 1.2-1.2 3.3-1.2-3.3L2 6l3.3-1.2z"/>'), cal: '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.8" y="2.8" width="10.4" height="9.4" rx="1.6"/><path d="M1.8 5.8h10.4M4.6 1.6v2.4M9.4 1.6v2.4"/></svg>' };
   const ROWICO = '<svg viewBox="0 0 18 14" width="18" height="14" fill="currentColor" aria-hidden="true"><path d="M1 2.4A1.4 1.4 0 012.4 1h4.2l1.5 1.7h7.5A1.4 1.4 0 0117 4.1v7.5A1.4 1.4 0 0115.6 13H2.4A1.4 1.4 0 011 11.6z"/></svg>';
   const LAYOUT_ICO = { cards: SVG('<rect x="1.8" y="1.8" width="3.8" height="3.8" rx="1"/><rect x="7.4" y="1.8" width="3.8" height="3.8" rx="1"/><rect x="1.8" y="7.4" width="3.8" height="3.8" rx="1"/><rect x="7.4" y="7.4" width="3.8" height="3.8" rx="1"/>'), list: SVG('<path d="M1.6 3h1.8M5.4 3h6M1.6 6.5h1.8M5.4 6.5h6M1.6 10h1.8M5.4 10h6"/>') };
   const IMGICO = {
@@ -112,48 +113,31 @@ window.History = (() => {
   async function load() {
     const r = await api.inv('h-scan'); list = r && Array.isArray(r.items) ? r.items : []; groups = r && Array.isArray(r.groups) ? r.groups : []; api.inv('cfg-get').then(c => { cfg = c; });
     while (hs.currentGroupId && !groups.some(group => group.id === hs.currentGroupId)) hs.currentGroupId = groups.find(group => group.id === hs.currentGroupId.slice(0, hs.currentGroupId.lastIndexOf('/')))?.id || '';
-    C.renderChrome(); if (!active) return; fillSites(); render();
+    C.renderChrome(); if (window.SavedView && SavedView.refresh) SavedView.refresh(); if (!active) return; fillSites(); render();
     if (cur) { const i = byId(cur.id); if (!i) closeDrawer(); else { drawerHead(i); drawerImg(i); } }
   }
   function show() { active = true; if (!built) build(); renderBar(); load(); }
   function hide() { active = false; }
   function rerender() { if (!active) return; renderBar(); render(); if (cur) openDrawer(cur.id, cur.lang, true); }
-  function build() { built = true; $('#hview').innerHTML = '<div id="hmain"><div id="hbar"></div><div id="hstats"></div><div id="hgroups"><div id="hfolder-list"></div><div id="hmarquee" hidden></div></div></div><div id="hdrawer" hidden></div>'; }
+  function build() { built = true; $('#hview').innerHTML = '<div id="hmain"><div id="hbar"></div><div id="hgroups"><div id="hfolder-list"></div><div id="hmarquee" hidden></div></div></div><div id="hdrawer" hidden></div>'; }
 
   // ---------- thanh công cụ
   const opt = (v, cur, lab) => `<option value="${esc(v)}" ${String(cur) === String(v) ? 'selected' : ''}>${esc(lab)}</option>`;
   function renderBar() {
+    if (hs.status === 'star') hs.status = '';
     const t = T(), layout = C.S.historyLayout === 'list' || C.S.historyLayout === 'tree' ? 'list' : 'cards'; $('#hbar').innerHTML = `<div class="hsearch"><svg width="15" height="15" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="8" cy="8" r="5.5"/><path d="M12.2 12.2L16 16"/></svg><input id="hq" value="${esc(hs.q)}" placeholder="${esc(t.hSearch)}" spellcheck="false" autocomplete="off"></div>
     <span class="sel"><select id="hSite"></select></span>
-    <span class="sel"><select id="hStatus">${opt('', hs.status, t.fStatus + ': ' + t.sAll)}${opt('sol', hs.status, t.sSol)}${opt('nosol', hs.status, t.sNoSol)}${VERDICTS.map(v => opt(v, hs.status, v)).join('')}${opt('star', hs.status, t.sStar)}</select></span>
+    <span class="sel"><select id="hStatus">${opt('', hs.status, t.fStatus + ': ' + t.sAll)}${opt('sol', hs.status, vLabel('AC'))}${opt('nosol', hs.status, t.sNoSol)}${VERDICTS.map(v => opt(v, hs.status, vLabel(v))).join('')}</select></span>
     <span class="sel"><select id="hRange">${opt('', hs.range, t.fRange + ': ' + t.sAll)}${opt('today', hs.range, t.rToday)}${opt('7', hs.range, t.r7)}${opt('30', hs.range, t.r30)}</select></span>
-    <span class="sp"></span><button class="info-tip hhelp" data-hact="help" title="${esc(t.histHelpTitle)}" aria-label="${esc(t.histHelpTitle)}">?</button><button class="hb ic" data-hact="stats" title="${esc(t.statsT)}" aria-label="${esc(t.statsT)}">${ICO.stats}</button><div class="seg h-layout" role="group" aria-label="${esc(t.historyLayoutLabel)}">${['cards', 'list'].map(k => `<button data-hlayout="${k}" class="${layout === k ? 'on' : ''}" aria-pressed="${layout === k}" title="${esc(k === 'cards' ? t.historyLayoutCards : t.historyLayoutTree)}" aria-label="${esc(k === 'cards' ? t.historyLayoutCards : t.historyLayoutTree)}">${LAYOUT_ICO[k]}</button>`).join('')}</div><button class="hb ic" data-hact="root" title="${esc(t.openRoot)}" aria-label="${esc(t.openRoot)}">${ICO.folder}</button><button class="hb" data-hact="newgroup">${ICO.plus}<span>${esc(t.newGroup)}</span></button><button class="hb pri" data-hact="new">${ICO.plus}<span>${esc(t.newItem)}</span></button>`; fillSites();
+    <span class="sp"></span><button class="info-tip hhelp" data-hact="help" title="${esc(t.histHelpTitle)}" aria-label="${esc(t.histHelpTitle)}">?</button><div class="seg h-layout" role="group" aria-label="${esc(t.historyLayoutLabel)}">${['cards', 'list'].map(k => `<button data-hlayout="${k}" class="${layout === k ? 'on' : ''}" aria-pressed="${layout === k}" title="${esc(k === 'cards' ? t.historyLayoutCards : t.historyLayoutTree)}" aria-label="${esc(k === 'cards' ? t.historyLayoutCards : t.historyLayoutTree)}">${LAYOUT_ICO[k]}</button>`).join('')}</div><button class="hb ic" data-hact="root" title="${esc(t.openRoot)}" aria-label="${esc(t.openRoot)}">${ICO.folder}</button><button class="hb" data-hact="newgroup">${ICO.plus}<span>${esc(t.newGroup)}</span></button><button class="hb pri" data-hact="new">${ICO.plus}<span>${esc(t.newItem)}</span></button>`; fillSites();
   }
   function fillSites() { const s = $('#hSite'); if (!s) return; const t = T(), sites = [...new Set(list.map(i => i.meta.site).filter(Boolean))].sort(); if (hs.site && !sites.includes(hs.site)) hs.site = ''; s.innerHTML = opt('', hs.site, t.fSite + ': ' + t.sAll) + sites.map(x => opt(x, hs.site, x)).join(''); }
   function filt() {
     const t0 = new Date(); t0.setHours(0, 0, 0, 0), q = hs.q.trim().toLowerCase(); const lim = hs.range === 'today' ? 0 : hs.range === '7' ? 6 : hs.range === '30' ? 29 : -1;
     return list.filter(i => {
-      if (hs.site && i.meta.site !== hs.site) return false; if (hs.status === 'nosol' && i.solved) return false; if (hs.status === 'sol' && !i.solved) return false; if (VERDICTS.includes(hs.status) && !(i.verdicts || []).includes(hs.status)) return false; if (hs.status === 'star' && !i.meta.star) return false;
+      if (hs.site && i.meta.site !== hs.site) return false; if (hs.status === 'nosol' && i.solved) return false; if (hs.status === 'sol' && !i.solved) return false; if (VERDICTS.includes(hs.status) && !(i.verdicts || []).includes(hs.status)) return false;
       if (lim >= 0) { const d = new Date(i.day + 'T00:00:00'); if ((t0 - d) / 864e5 > lim) return false; }
       if (q && !(i.name + ' ' + i.meta.site + ' ' + i.meta.title).toLowerCase().includes(q)) return false; return true; }).sort((a, b) => b.createdAt - a.createdAt);
-  }
-  // ---------- thống kê (heatmap)
-  function stats() {
-    const cnt = {}; list.forEach(i => { if (i.solvedAt) { const k = ymd(i.solvedAt); cnt[k] = (cnt[k] || 0) + 1; } });
-    const today = new Date(); today.setHours(0, 0, 0, 0); const tk = ymd(today), sum = n => { let s = 0; for (let k = 0; k < n; k++) { const d = new Date(today); d.setDate(d.getDate() - k); s += cnt[ymd(d)] || 0; } return s; };
-    let streak = 0; const d = new Date(today); if (!cnt[ymd(d)]) d.setDate(d.getDate() - 1); while (cnt[ymd(d)]) { streak++; d.setDate(d.getDate() - 1); }
-    return { cnt, today: cnt[tk] || 0, week: sum(7), total: Object.values(cnt).reduce((a, b) => a + b, 0), streak, year: sum(365) };
-  }
-  function statsHtml() {
-    const t = T(); if (!hs.statsOpen) return ''; const s = stats(), today = new Date(); today.setHours(0, 0, 0, 0);
-    const start = new Date(today); start.setDate(start.getDate() - today.getDay() - 52 * 7); const lvl = n => n >= 6 ? 4 : n >= 4 ? 3 : n >= 2 ? 2 : n >= 1 ? 1 : 0;
-    let cells = '', months = '', lastM = -1, lastC = -9;
-    for (let w = 0; w < 53; w++) { const first = new Date(start); first.setDate(first.getDate() + w * 7); if (first.getMonth() !== lastM && first <= today) { lastM = first.getMonth(); if (w - lastC >= 4) { lastC = w; months += `<span style="grid-column:${w + 1}">${esc(first.toLocaleDateString(LOC(), { month: 'short' }))}</span>`; } }
-      for (let r = 0; r < 7; r++) { const d = new Date(start); d.setDate(d.getDate() + w * 7 + r); if (d > today) continue; const k = ymd(d), n = s.cnt[k] || 0;
-        cells += `<i class="hc l${lvl(n)} ${k === ymd(today) ? 'now' : ''}" style="grid-column:${w + 1};grid-row:${r + 1}" title="${esc(n + ' ' + t.solDay + ' · ' + d.toLocaleDateString(LOC(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }))}"></i>`; } }
-    const dn = [1, 3, 5].map(r => { const d = new Date(start); d.setDate(d.getDate() + r); return `<span style="grid-row:${r + 1}">${esc(d.toLocaleDateString(LOC(), { weekday: 'short' }))}</span>`; }).join('');
-    return `<div class="hst"><div class="heat"><div class="heat-title">${esc(t.pastYear)}</div><div class="hm" style="grid-template-columns:repeat(53,minmax(12px,1fr))">${months}</div><div class="hbody"><div class="hdn">${dn}</div><div class="hgrid">${cells}</div></div>
-    <div class="hleg"><span>${esc(t.solvedYear(s.year))}</span><span class="lg"><svg class="legend-arrow" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2v8m-3-3 3 3 3-3"/></svg>${esc(t.less)} <i class="hc l0"></i><i class="hc l1"></i><i class="hc l2"></i><i class="hc l3"></i><i class="hc l4"></i> ${esc(t.more)}<svg class="legend-arrow up" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 10V2m-3 3 3-3 3 3"/></svg></span></div></div></div>`;
   }
   // ---------- danh sách thư mục theo ngày
   function dayLabel(day) {
@@ -163,7 +147,7 @@ window.History = (() => {
   }
   function card(i) {
     const t = T();
-    const vds = (i.solved ? ['AC'] : []).concat(i.verdicts || []).map(v => `<span class="hs vd ${v}" title="${VTITLE[v]}">${v}</span>`).join('');
+    const vds = (i.solved ? ['AC'] : []).concat(i.verdicts || []).map(v => `<span class="hs vd ${v}" data-vd="${v}" title="${esc(VTITLE[v])}">${esc(vLabel(v))}</span>`).join('');
     const status = vds + (i.meta.pending ? `<span class="hs pend"><i class="spin"></i>${esc(t.aiNaming)}</span>` : !i.hasSol ? `<span class="hs red">${esc(t.noSolution)}</span>` : `${i.sols.filter(s => s.size > 0).map(s => `<span class="hs lang">${esc(extName(s.name))}</span>`).join('')}`);
     const rating = ratingDetails(i, t), details = [[i.meta.site, 'lang']].filter(v => v[0]).map(([v, c]) => `<span class="hs ${c}">${esc(v)}</span>`).join('') + `<span class="hs ${rating.className}" title="${esc(rating.title)}"${rating.retry ? ` data-hretry="${esc(i.id)}" role="button" tabindex="0"` : ''}>${esc(rating.label)}</span>`;
     return `<div class="hcard ${stOf(i) ? 'st-' + stOf(i) : ''} ${hs.sel === i.id ? 'on' : ''} ${isSelected('item', i.id) ? 'selected' : ''} ${isCut('item', i.id) ? 'cut' : ''}" data-hid="${esc(i.id)}" tabindex="0" draggable="true" data-hdrag="item"><div class="hct">${FOLDER}<span class="hright">${i.meta.star ? `<span class="hstar">${STAR}</span>` : ''}<button class="hdots" data-hmenu="${esc(i.id)}" aria-label="menu">${ICO.dots}</button></span></div>
@@ -258,7 +242,7 @@ window.History = (() => {
   function tableItemRow(item, t, where) {
     const rating = item.meta.rating ? String(item.meta.rating) : item.meta.ratingEstimate ? `~${item.meta.ratingEstimate}` : (item.meta.ratingStatus === 'unrated' ? t.unrated : item.meta.ratingEstimateStatus === 'pending' ? '…' : '—');
     const verdicts = (item.solved ? ['AC'] : []).concat(item.verdicts || []);
-    const result = verdicts.length ? verdicts.map(v => `<span class="hs vd ${v}" title="${esc(VTITLE[v])}">${v}</span>`).join(' ') : item.meta.pending ? `<span class="hs pend"><i class="spin"></i></span>` : !item.hasSol ? `<span class="hs red">${esc(t.noSolution)}</span>` : '—';
+    const result = verdicts.length ? verdicts.map(v => `<span class="hs vd ${v}" data-vd="${v}" title="${esc(VTITLE[v])}">${esc(vLabel(v))}</span>`).join(' ') : item.meta.pending ? `<span class="hs pend"><i class="spin"></i></span>` : !item.hasSol ? `<span class="hs red">${esc(t.noSolution)}</span>` : '—';
     const site = item.meta.site || '—';
     return `<tr class="h-table-item h-tree-item ${isSelected('item', item.id) ? 'selected' : ''} ${isCut('item', item.id) ? 'cut' : ''}" data-hid="${esc(item.id)}" data-hdrag="item" tabindex="0" draggable="true"><td class="hc-name"><div class="h-cell-name"><span class="h-tree-icon">${ROWICO}</span><b title="${esc(item.name)}">${esc(item.name)}</b>${where ? `<small class="h-where" title="${esc(where)}">${esc(where)}</small>` : ''}<button class="hdots" data-hmenu="${esc(item.id)}" aria-label="${esc(t.open)}">${ICO.dots}</button></div></td><td class="hc-result">${result}</td><td class="hc-judge"><span title="${esc(site)}">${esc(site)}</span></td><td class="hc-rating" title="${esc(ratingDetails(item, t).title)}">${esc(rating)}</td><td class="hc-created" title="${esc(fmtDate(item.createdAt))}">${esc(relDay(item.createdAt))}</td></tr>`;
   }
@@ -302,7 +286,7 @@ window.History = (() => {
     return `<nav class="hbreadcrumb" aria-label="${esc(t.folderLocation)}"><button class="hback" data-nav-parent="${esc(ancestors.length > 1 ? ancestors[ancestors.length - 2].id : '')}" ${ancestors.length ? '' : 'disabled'} title="${esc(t.goBack)}">${SVG('<path d="M10.5 2.5L4.5 6.5l6 4"/>')}</button><button class="hcrumb" data-nav-id="" data-drop-parent="">${esc(t.folderHome)}</button>${ancestors.map((group, index) => `<span class="hcrumb-sep">›</span><button class="hcrumb ${index === ancestors.length - 1 ? 'current' : ''}" data-nav-id="${esc(group.id)}" data-drop-parent="${esc(group.parentId || '')}">${esc(group.name)}</button>${index === ancestors.length - 1 ? `<button class="hcrumb-add" data-create-parent="${esc(group.id)}" title="${esc(t.newSubGroup)}" aria-label="${esc(t.newSubGroup)}">${ICO.plus}</button>` : ''}`).join('')}</nav>`;
   }
   function render() {
-    if (!built) return; const t = T(), items = filt(); $('#hstats').innerHTML = statsHtml();
+    if (!built) return; const t = T(), items = filt();
     const gridEntries = cardsForGrid(items);
     const currentItems = gridEntries.filter(entry => entry.kind === 'item').map(entry => entry.value);
     const children = gridEntries.filter(entry => entry.kind === 'group').map(entry => entry.value);
@@ -323,18 +307,19 @@ window.History = (() => {
   }
   // ---------- ngăn kéo chi tiết
   async function openDrawer(id, lang, keepScroll) {
-    const i = byId(id); if (!i) return; hs.sel = id; const files = await api.inv('h-read', id); const code = files && !files.error ? files : { cpp: null, py: null };
+    const i = byId(id); if (!i) return; hs.sel = id; const files = await api.inv('h-read', id); const code = files && !files.error ? files : { cpp: null, c: null, py: null };
     if (imageState.id !== id) imageState = { id, zoom: 1, x: 0, y: 0, fullscreen: false, drag: null, idx: 0, n: 0 };
     api.inv('h-active', id);
-    const pref = C.S.codeLang === 'py' ? 'py' : 'cpp', has = k => code[k] != null && String(code[k]).trim();
-    cur = { id, lang: lang || (has(pref) ? pref : has(pref === 'cpp' ? 'py' : 'cpp') ? (pref === 'cpp' ? 'py' : 'cpp') : pref), code, dirty: false };
+    const pref = C.S.codeLang === 'py' ? 'py' : C.S.codeLang === 'c' ? 'c' : 'cpp', has = k => code[k] != null && String(code[k]).trim();
+    const fallback = ['cpp', 'c', 'py'].find(k => has(k));
+    cur = { id, lang: lang || (has(pref) ? pref : fallback || pref), code, dirty: false };
     const d = $('#hdrawer'); d.hidden = false; d.innerHTML = `<div class="hd-in"><div class="hd-head" id="hdHead"></div><div class="hd-cols"><section class="hd-img" id="hdImg"></section><section class="hd-right"><div class="hd-sol" id="hdSol"></div></div></section></div></div>`;
     drawerHead(i); drawerImg(i); drawerSol(); render();
   }
   function closeDrawer() { flush(); cur = null; hs.sel = ''; api.inv('h-active', ''); imageState.fullscreen = false; imageState.drag = null; const d = $('#hdrawer'); if (d) { d.hidden = true; d.innerHTML = ''; } if (active) render(); }
   function drawerHead(i) {
     const t = T(), e = $('#hdHead'); if (!e) return; const sub = [i.meta.site, ratingDetails(i, t).label, i.day].filter(Boolean).join(' · ');
-    e.innerHTML = `<div class="hd-title"><b>${esc(i.name)}</b><span>${esc(sub)}</span></div><div class="hd-acts">${studyHtml(i)}<span class="vts">${TAGS.map(v => { const on = v === 'AC' ? !!i.solved : (i.verdicts || []).includes(v); return `<button class="vt ${v} ${on ? 'on' : ''}" data-hverdict="${v}" title="${VTITLE[v]}" aria-pressed="${on}">${v}</button>`; }).join('')}</span><button class="hb ${i.meta.star ? 'starred' : ''}" data-hact="star" title="${esc(i.meta.star ? t.unstar : t.star)}">${STAR}</button><button class="hb ic" data-hact="rename" title="${esc(t.rename)} (${esc(C.keyLabel('rename'))})" aria-label="${esc(t.rename)}"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M8.6 2.2l2.2 2.2M1.9 11.1l.6-2.5 6.7-6.7 1.9 1.9-6.7 6.7z"/></svg></button><button class="hb ic" data-hact="reveal" title="${esc(t.reveal)}" aria-label="${esc(t.reveal)}">${ICO.folder}</button><button class="hb" data-hmenu="${esc(i.id)}">${ICO.dots}</button><button class="hb" data-hact="closedr" aria-label="close">${ICO.x}</button></div>`;
+    e.innerHTML = `<div class="hd-title"><b>${esc(i.name)}</b><span>${esc(sub)}</span></div><div class="hd-acts">${studyHtml(i)}<span class="vts">${TAGS.map(v => { const on = v === 'AC' ? !!i.solved : (i.verdicts || []).includes(v); return `<button class="vt ${v} ${on ? 'on' : ''}" data-hverdict="${v}" title="${esc(VTITLE[v])}" aria-pressed="${on}">${esc(vLabel(v))}</button>`; }).join('')}</span><button class="hb pri" data-hact="ide">${esc(t.ideOpenInIde || 'Open in IDE')}</button><button class="hb ${i.meta.star ? 'starred' : ''}" data-hact="star" title="${esc(i.meta.star ? t.unstar : t.star)}">${STAR}</button><button class="hb ic" data-hact="rename" title="${esc(t.rename)} (${esc(C.keyLabel('rename'))})" aria-label="${esc(t.rename)}"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M8.6 2.2l2.2 2.2M1.9 11.1l.6-2.5 6.7-6.7 1.9 1.9-6.7 6.7z"/></svg></button><button class="hb ic" data-hact="reveal" title="${esc(t.reveal)}" aria-label="${esc(t.reveal)}">${ICO.folder}</button><button class="hb" data-hmenu="${esc(i.id)}">${ICO.dots}</button><button class="hb" data-hact="closedr" aria-label="close">${ICO.x}</button></div>`;
   }
   function drawerImg(i) {
     const e = $('#hdImg'); if (!e) return; const t = T(), imgs = i.imgs || [];
@@ -375,7 +360,7 @@ window.History = (() => {
     if (solRenderCancel) solRenderCancel(); solRenderCancel = null; const keep = $('#hvid'); diag = []; diagTool = '';   // keep a playing lecture video when only the language tab changes
     const e = $('#hdSol'); if (!e || !cur) return; const t = T(), i = byId(cur.id), c = cur.code, has = k => c[k] != null && String(c[k]).trim(), v = c[cur.lang] || '';
     const n = lineCount(v);
-    e.innerHTML = `<div class="hsol-h"><b>${esc(t.solution)}</b><span class="seg2"><button data-hlang="cpp" class="${cur.lang === 'cpp' ? 'on' : ''}">C++${has('cpp') ? ' •' : ''}</button><button data-hlang="py" class="${cur.lang === 'py' ? 'on' : ''}">Python${has('py') ? ' •' : ''}</button></span><span class="sp"></span>${i && !i.hasSol && !has(cur.lang) ? `<span class="hs red">${esc(t.noSolution)}</span>` : ''}</div>
+    e.innerHTML = `<div class="hsol-h"><b>${esc(t.solution)}</b><span class="seg2"><button data-hlang="cpp" class="${cur.lang === 'cpp' ? 'on' : ''}">C++${has('cpp') ? ' •' : ''}</button><button data-hlang="c" class="${cur.lang === 'c' ? 'on' : ''}">C${has('c') ? ' •' : ''}</button><button data-hlang="py" class="${cur.lang === 'py' ? 'on' : ''}">Python${has('py') ? ' •' : ''}</button></span><span class="sp"></span>${i && !i.hasSol && !has(cur.lang) ? `<span class="hs red">${esc(t.noSolution)}</span>` : ''}</div>
     <div class="hchk" id="hdchk" hidden></div><div class="hed"><div id="hlines" class="gut">${gutterHtml(n)}</div><div class="hcode"><div id="hdiag" class="hdiag" aria-hidden="true"></div><pre id="hhl" class="hhl" aria-hidden="true"><code class="hljs">${highlightedCode(v, cur.lang)}</code></pre><textarea id="hta" class="hta" aria-label="${esc(t.solution)}" spellcheck="false" wrap="off" autocomplete="off" placeholder="${esc(cur.lang === 'py' ? '# …' : '// …')}">${esc(v)}</textarea></div></div>${i ? solFooter(i) : ''}`;
     if (keep && $('#hvid')) $('#hvid').replaceWith(keep);
     scheduleCheck(true);
@@ -446,9 +431,10 @@ window.History = (() => {
     const i = byId(id); if (!i) return; const r = await api.inv('h-pick-solution', id);
     if (!r || r.canceled) return; if (r.error) return C.toast(r.error);
     const files = await api.inv('h-read', id), old = files && !files.error ? files[r.ext] : null;
-    if (old != null && String(old).trim() && !confirm(T().replaceSol(r.ext === 'py' ? 'Python' : 'C++'))) return;
+    const langLabel = extName('.' + r.ext) || r.ext.toUpperCase();
+    if (old != null && String(old).trim() && !confirm(T().replaceSol(langLabel))) return;
     const w = await api.inv('h-write', id, r.ext, r.text); if (w && w.error) return C.toast(w.error);
-    C.toast(T().solImported(r.name)); await load(); openDrawer(id, r.ext);
+    C.toast(T().solImported(r.name)); await load(); openDrawer(id, r.ext === 'py' || r.ext === 'cpp' ? r.ext : undefined);
   }
   function addImageMenu(btn) {
     if (!cur) return; const id = cur.id, r = btn.getBoundingClientRect(), t = T();
@@ -498,6 +484,31 @@ window.History = (() => {
     const i = byId(id); if (!i) return; const next = !i.solved, at = next ? Date.now() : 0;
     i.solved = next; i.solvedAt = at; render(); syncTagButtons(i);      // cập nhật ngay, không hiệu ứng
     await api.inv('h-meta', id, { solved: next, solvedAt: at });
+  }
+  function editVerdictName(el, code) {
+    if (!el || !TAGS.includes(code) || el.querySelector('.vd-edit')) return;
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.className = 'vd-edit';
+    inp.maxLength = 18;
+    inp.value = vLabel(code);
+    el.replaceChildren(inp);
+    inp.focus();
+    inp.select();
+    let done = false;
+    const finish = save => {
+      if (done) return;
+      done = true;
+      if (save && C.setVerdictLabel) C.setVerdictLabel(code, inp.value);
+      else rerender();
+    };
+    inp.addEventListener('click', ev => ev.stopPropagation());
+    inp.addEventListener('dblclick', ev => ev.stopPropagation());
+    inp.addEventListener('keydown', ev => {
+      if (ev.key === 'Enter') { ev.preventDefault(); ev.stopPropagation(); finish(true); }
+      else if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); finish(false); }
+    });
+    inp.addEventListener('blur', () => finish(true));
   }
   async function toggleStar(id) { const i = byId(id); if (!i) return; await api.inv('h-meta', id, { star: !i.meta.star }); load(); }
   async function rename(id) { const i = byId(id); if (!i) return; const n = await C.ask(T().renamePrompt, i.name); if (!n || n === i.name) return; const r = await api.inv('h-rename', id, n); if (r && r.error) return C.toast(r.error); if (cur && cur.id === id) cur.id = r; if (hs.sel === id) hs.sel = r; await load(); }
@@ -551,7 +562,7 @@ window.History = (() => {
     const t = T(), i = byId(id); if (!i) return;
     if (!isSelected('item', id)) setSelection([{ id, kind: 'item' }], { id, kind: 'item' });
     const entries = hs.selected.slice();
-    C.menu(x, y, [{ label: t.openSol, run: () => importSolution(id) }, { label: i.solved ? t.unmarkSolved : t.markSolved, run: () => toggleSolved(id) }, { label: t.exportSelectionZip, run: exportSelected }, { sep: 1 }, { label: t.cutSelected, keys: C.keyLabel('cut'), run: () => setClipboard('cut', entries) }, { label: t.copySelected, keys: C.keyLabel('copy'), run: () => setClipboard('copy', entries) },
+    C.menu(x, y, [{ label: t.ideOpenInIde || 'Open in IDE', run: () => C.openInIde && C.openInIde(id) }, { label: t.openSol, run: () => importSolution(id) }, { label: i.solved ? t.unmarkSolved : t.markSolved, run: () => toggleSolved(id) }, { label: t.exportSelectionZip, run: exportSelected }, { sep: 1 }, { label: t.cutSelected, keys: C.keyLabel('cut'), run: () => setClipboard('cut', entries) }, { label: t.copySelected, keys: C.keyLabel('copy'), run: () => setClipboard('copy', entries) },
       { label: t.pasteSelected, keys: C.keyLabel('paste'), off: !folderClipboard.entries.length, run: () => pasteEntries() }, { label: t.rename, keys: C.keyLabel('rename'), run: () => rename(id) }, { sep: 1 },
       { label: t.refreshMetadata, off: !i.img && !i.hasSol, run: () => refreshMetadata(id) }, { label: t.linkLbl, run: () => showLink(id) }, { sep: 1 },
       { label: t.reveal, run: () => api.inv('h-open', id) }, { label: t.copyPath, run: () => pathCopy(id) }, { sep: 1 }, { label: t.deleteSelected, danger: 1, keys: C.keyLabel('del'), run: deleteSelected }]);
@@ -617,6 +628,8 @@ window.History = (() => {
   // ---------- sự kiện
   function onClick(e) {
     const g = s => e.target.closest(s); if (!g('#hview')) return; let x;
+    if (e.target.closest('.vd-edit')) return;
+    if ((x = g('.hs.vd[data-vd]'))) { e.preventDefault(); e.stopPropagation(); return editVerdictName(x, x.dataset.vd); }
     if ((x = g('[data-hretry]'))) { e.stopPropagation(); x.classList.add('busy'); api.inv('h-estimate', x.dataset.hretry).then(() => load()); return; }
     if ((x = g('[data-hdate]'))) { hs.dateCollapsed[x.dataset.hdate] = !hs.dateCollapsed[x.dataset.hdate]; render(); return; }
     if ((x = g('[data-hlayout]'))) { C.S.historyLayout = x.dataset.hlayout === 'list' ? 'list' : 'cards'; C.persist(); renderBar(); render(); return; }
@@ -627,8 +640,9 @@ window.History = (() => {
     if ((x = g('[data-hverdict]'))) { e.preventDefault(); e.stopPropagation(); const vid = cur ? cur.id : hs.sel; return x.dataset.hverdict === 'AC' ? toggleSolved(vid) : toggleVerdict(vid, x.dataset.hverdict); }
     if ((x = g('[data-gmenu]'))) { e.stopPropagation(); const r = x.getBoundingClientRect(); return groupMenu(x.dataset.gmenu, r.left, r.bottom + 2); }
     if ((x = g('[data-hmenu]'))) { e.stopPropagation(); const r = x.getBoundingClientRect(); return cardMenu(x.dataset.hmenu, r.left, r.bottom + 2); }
-    if ((x = g('[data-hact]'))) { const a = x.dataset.hact, id = cur ? cur.id : hs.sel; if (a === 'new') return create(); if (a === 'root') return api.inv('h-open'); if (a === 'stats') { hs.statsOpen = !hs.statsOpen; return render(); }
+    if ((x = g('[data-hact]'))) { const a = x.dataset.hact, id = cur ? cur.id : hs.sel; if (a === 'new') return create(); if (a === 'root') return api.inv('h-open');
       if (a === 'newgroup') return newGroup(); if (a === 'help') return C.showHistoryHelp();
+      if (a === 'ide') return C.openInIde && C.openInIde(id);
       if (a === 'closedr') return closeDrawer(); if (a === 'solve') return toggleSolved(id); if (a === 'star') return toggleStar(id); if (a === 'rename') return rename(id); if (a === 'reveal') return api.inv('h-open', id); }
     if ((x = g('[data-hdrag]'))) {
       if (e.ctrlKey || e.metaKey || e.shiftKey) { e.preventDefault(); e.stopPropagation(); return selectEntry({ id: x.dataset.hid, kind: x.dataset.hdrag }, e); }
@@ -653,6 +667,8 @@ window.History = (() => {
   }
   function onDoubleClick(e) {
     if (!$('#hview').contains(e.target)) return;
+    const vtBtn = e.target.closest('.vt[data-hverdict]'); if (vtBtn) { e.preventDefault(); e.stopPropagation(); return editVerdictName(vtBtn, vtBtn.dataset.hverdict); }
+    const hsVd = e.target.closest('.hs.vd[data-vd]'); if (hsVd) { e.preventDefault(); e.stopPropagation(); return editVerdictName(hsVd, hsVd.dataset.vd); }
     const header = e.target.closest('.hfolder-head,.h-tree-folder'); if (header) { e.preventDefault(); return navigateTo(header.dataset.hid); }
     const card = e.target.closest('.hcard,.h-tree-item'); if (card && !e.target.closest('button')) { e.preventDefault(); hs.selected = []; hs.anchor = null; renderBar(); openDrawer(card.dataset.hid); }
   }
@@ -792,7 +808,7 @@ window.History = (() => {
     if (e.target.id !== 'hta' || !cur) return; await flush();
   }
   function onKey(e) {
-    if (!active) return; const tag = document.activeElement && document.activeElement.tagName, typing = /INPUT|TEXTAREA|SELECT/.test(tag);
+    if (!active || (e.target && e.target.closest && e.target.closest('.CodeMirror'))) return; const tag = document.activeElement && document.activeElement.tagName, typing = /INPUT|TEXTAREA|SELECT/.test(tag);
     if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey && e.target && e.target.id === 'hta') { indentSolution(e); return; }
     if (C.isKey(e, 'esc') && imageState.fullscreen) { imageState.fullscreen = false; updateImageView(); return; }
     if (C.isKey(e, 'esc') && cur && !document.querySelector('.ctx,.askwrap') && $('#modal').hidden) { closeDrawer(); return; }
@@ -828,5 +844,5 @@ window.History = (() => {
     if (e.key === 'Enter' && !cur && document.activeElement && document.activeElement.matches && document.activeElement.matches('.hcard')) { e.preventDefault(); openDrawer(document.activeElement.dataset.hid); return; }
     if (e.key === 'Enter' && hs.sel && !cur) { openDrawer(hs.sel); }
   }
-  return { init, show, hide, rerender, create, count: () => list.length };
+  return { init, show, hide, rerender, reload: load, create, open: async id => { await load(); const item = byId(id); if (item) openDrawer(item.id); }, count: () => list.length, getItems: () => list };
 })();

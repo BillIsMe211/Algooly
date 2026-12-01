@@ -2,21 +2,24 @@ const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, glo
 const path = require('path'), fs = require('fs'), { pathToFileURL } = require('url'), crypto = require('crypto');
 const { parseAIJSON, parseProviderResponse, normalizeProblemResponse, isMarisaUnratedProblem, codeforcesProblemRating, shouldEstimateRating, ratingEstimateMetadata, ratingEstimateFailureMetadata, providerError, isRetryableAIError, aiRetryDelayMs } = require('./ai-response');
 const { cleanProblemUrl, inferJudge, isJudgeProblemUrl, problemIdFromUrl, groundedProblemUrl, judgeSearchDomain, urlMatchesSourceTitle, isProblemPageUrl } = require('./oj-detection');
+const { getDailyReport, formatDailyReportExport, syncProgressLog } = require('./progress-log');
+const { filterPendingScreenshotProblems, buildVerdictSubmission, WRITE_SOL_EXTENSIONS, normalizeSolExt } = require('./verdict-drawer-core');
+const { detectCompilers, runCode, buildAiAssistPrompt } = require('./code-runner');
 app.setName('Algooly');
 // Hiệu năng (Windows): tắt tính toán che khuất cửa sổ gây giật khi phóng to/thu nhỏ/khôi phục cửa sổ
 if (process.platform === 'win32') app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 // Tương thích bản cũ: nếu đã có dữ liệu người dùng ở thư mục "algowiki" thì tiếp tục dùng (giữ cấu hình, khóa API, nền, localStorage)
 try { const legacyData = path.join(app.getPath('appData'), 'algowiki'); if (fs.existsSync(legacyData)) app.setPath('userData', legacyData); } catch (e) {}
 if (process.platform === 'win32') app.setAppUserModelId('Algooly');
-let win, tray, capturing = false, wasVisible = false, shown = false, quitting = false, lang = 'vi', hintShown = false, hotkeyOk = false, hotkeyRegionOk = false, hotkeyAppendOk = false, hotkeyQuickOk = false, activeDir = '', lastDir = '', appendTarget = '', startupWindowReady = false, startupThemeReady = false;
+let win, tray, capturing = false, wasVisible = false, shown = false, quitting = false, lang = 'vi', hintShown = false, hotkeyOk = false, hotkeyRegionOk = false, hotkeyAppendOk = false, hotkeyQuickOk = false, hotkeyVerdictOk = false, activeDir = '', lastDir = '', appendTarget = '', startupWindowReady = false, startupThemeReady = false;
 const TEST = !!process.env.ALGO_SHOT;
 const SKIP_CF_BACKFILL = process.env.ALGO_SKIP_CF_BACKFILL === '1';
 const GBASE = process.env.ALGO_GEMINI_BASE || 'https://generativelanguage.googleapis.com';
 const prefs = { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false };
 const LBL = {
-  vi: { open: 'Mở Algooly', capture: 'Chụp đề bài', close: 'Đóng', tip: 'Algooly — đang chạy ngầm', hint: 'The program is still running in the background. Happy Coding!', untitled: 'Bài mới', saved: 'Đã lưu đề bài', aiFail: 'AI không dùng được, đã đặt tên theo giờ', captureFail: 'Không thể chụp màn hình', pickSol: 'Chọn file đáp án (C++ / Python)', captureAppend: 'Chụp thêm ảnh vào bài đang mở / vừa lưu', noTarget: 'Chưa có bài nào để thêm ảnh. Hãy chụp một đề bài trước.', imgAdded: 'Đã thêm ảnh đề', noClipImg: 'Clipboard không có ảnh', pickImg: 'Chọn ảnh đề bài', exportTitle: 'Lưu file sao lưu', importTitle: 'Chọn file zip để nhập bài', zipBad: 'Không đọc được file zip', libExportTitle: 'Xuất thư viện thuật toán', libImportTitle: 'Nhập thư viện thuật toán', libImportFolderTitle: 'Chọn thư mục thư viện đã giải nén', libZipBad: 'File ZIP thư viện không hợp lệ', libTooBig: 'File thư viện vượt quá 20 MB', fileTooBig: 'File quá lớn (tối đa 2 MB)', notText: 'Đây không phải file văn bản', captureRegion: 'Chụp vùng chọn', regionHint: 'Kéo chuột để chọn vùng cần chụp  ·  Esc để hủy' },
-  en: { open: 'Open Algooly', capture: 'Capture problem', close: 'Close', tip: 'Algooly — running in background', hint: 'The program is still running in the background. Happy Coding!', untitled: 'New problem', saved: 'Problem saved', aiFail: 'AI unavailable, named by time instead', captureFail: 'Could not capture the screen', pickSol: 'Choose a solution file (C++ / Python)', captureAppend: 'Add a screenshot to the open / last saved problem', noTarget: 'No problem to add an image to yet. Capture a problem first.', imgAdded: 'Image added', noClipImg: 'The clipboard has no image', pickImg: 'Choose problem images', exportTitle: 'Save backup file', importTitle: 'Choose a zip file to import', zipBad: 'Could not read the zip file', libExportTitle: 'Export algorithm library', libImportTitle: 'Import algorithm library', libImportFolderTitle: 'Select an extracted library folder', libZipBad: 'Invalid library ZIP file', libTooBig: 'Library archive exceeds 20 MB', fileTooBig: 'File is too large (2 MB max)', notText: 'This is not a text file', captureRegion: 'Capture selected area', regionHint: 'Drag to select an area  ·  Esc to cancel' },
-  ru: { open: 'Открыть Algooly', capture: 'Снимок задачи', close: 'Закрыть', tip: 'Algooly — работает в фоне', hint: 'The program is still running in the background. Happy Coding!', untitled: 'Новая задача', saved: 'Задача сохранена', aiFail: 'ИИ недоступен, имя по времени', captureFail: 'Не удалось сделать снимок экрана', pickSol: 'Выберите решение (C++ / Python)', captureAppend: 'Добавить снимок в открытую / последнюю задачу', noTarget: 'Пока некуда добавить изображение. Сначала сделайте снимок задачи.', imgAdded: 'Изображение добавлено', noClipImg: 'В буфере обмена нет изображения', pickImg: 'Выберите изображения задачи', exportTitle: 'Сохранить резервную копию', importTitle: 'Выберите zip-файл для импорта', zipBad: 'Не удалось прочитать zip-файл', libExportTitle: 'Экспорт библиотеки алгоритмов', libImportTitle: 'Импорт библиотеки алгоритмов', libImportFolderTitle: 'Выберите распакованную папку библиотеки', libZipBad: 'Некорректный ZIP-файл библиотеки', libTooBig: 'Архив библиотеки превышает 20 МБ', fileTooBig: 'Файл слишком большой (макс. 2 МБ)', notText: 'Это не текстовый файл', captureRegion: 'Снимок области', regionHint: 'Выделите область мышью  ·  Esc — отмена' } };
+  vi: { open: 'Mở Algooly', capture: 'Chụp đề bài', close: 'Đóng', tip: 'Algooly — đang chạy ngầm', hint: 'The program is still running in the background. Happy Coding!', untitled: 'Bài mới', saved: 'Đã lưu đề bài', aiFail: 'AI không dùng được, đã đặt tên theo giờ', captureFail: 'Không thể chụp màn hình', pickSol: 'Chọn file đáp án (C++ / Python)', captureAppend: 'Chụp thêm ảnh vào bài đang mở / vừa lưu', noTarget: 'Chưa có bài nào để thêm ảnh. Hãy chụp một đề bài trước.', imgAdded: 'Đã thêm ảnh đề', noClipImg: 'Clipboard không có ảnh', pickImg: 'Chọn ảnh đề bài', exportTitle: 'Lưu file sao lưu', importTitle: 'Chọn file zip để nhập bài', zipBad: 'Không đọc được file zip', libExportTitle: 'Xuất thư viện thuật toán', libImportTitle: 'Nhập thư viện thuật toán', libImportFolderTitle: 'Chọn thư mục thư viện đã giải nén', libZipBad: 'File ZIP thư viện không hợp lệ', libTooBig: 'File thư viện vượt quá 20 MB', fileTooBig: 'File quá lớn (tối đa 2 MB)', notText: 'Đây không phải file văn bản', captureRegion: 'Chụp vùng chọn', regionHint: 'Kéo chuột để chọn vùng cần chụp  ·  Esc để hủy', verdictDrawer: 'Quick Verdict Drawer' },
+  en: { open: 'Open Algooly', capture: 'Capture problem', close: 'Close', tip: 'Algooly — running in background', hint: 'The program is still running in the background. Happy Coding!', untitled: 'New problem', saved: 'Problem saved', aiFail: 'AI unavailable, named by time instead', captureFail: 'Could not capture the screen', pickSol: 'Choose a solution file (C++ / Python)', captureAppend: 'Add a screenshot to the open / last saved problem', noTarget: 'No problem to add an image to yet. Capture a problem first.', imgAdded: 'Image added', noClipImg: 'The clipboard has no image', pickImg: 'Choose problem images', exportTitle: 'Save backup file', importTitle: 'Choose a zip file to import', zipBad: 'Could not read the zip file', libExportTitle: 'Export algorithm library', libImportTitle: 'Import algorithm library', libImportFolderTitle: 'Select an extracted library folder', libZipBad: 'Invalid library ZIP file', libTooBig: 'Library archive exceeds 20 MB', fileTooBig: 'File is too large (2 MB max)', notText: 'This is not a text file', captureRegion: 'Capture selected area', regionHint: 'Drag to select an area  ·  Esc to cancel', verdictDrawer: 'Quick Verdict Drawer' },
+  ru: { open: 'Открыть Algooly', capture: 'Снимок задачи', close: 'Закрыть', tip: 'Algooly — работает в фоне', hint: 'The program is still running in the background. Happy Coding!', untitled: 'Новая задача', saved: 'Задача сохранена', aiFail: 'ИИ недоступен, имя по времени', captureFail: 'Не удалось сделать снимок экрана', pickSol: 'Выберите решение (C++ / Python)', captureAppend: 'Добавить снимок в открытую / последнюю задачу', noTarget: 'Пока некуда добавить изображение. Сначала сделайте снимок задачи.', imgAdded: 'Изображение добавлено', noClipImg: 'В буфере обмена нет изображения', pickImg: 'Выберите изображения задачи', exportTitle: 'Сохранить резервную копию', importTitle: 'Выберите zip-файл для импорта', zipBad: 'Не удалось прочитать zip-файл', libExportTitle: 'Экспорт библиотеки алгоритмов', libImportTitle: 'Импорт библиотеки алгоритмов', libImportFolderTitle: 'Выберите распакованную папку библиотеки', libZipBad: 'Некорректный ZIP-файл библиотеки', libTooBig: 'Архив библиотеки превышает 20 МБ', fileTooBig: 'Файл слишком большой (макс. 2 МБ)', notText: 'Это не текстовый файл', captureRegion: 'Снимок области', regionHint: 'Выделите область мышью  ·  Esc — отмена', verdictDrawer: 'Quick Verdict Drawer' } };
 const L = () => LBL[lang] || LBL.vi;
 if (!TEST && !app.requestSingleInstanceLock()) app.quit();
 app.on('second-instance', () => openFromTray());
@@ -26,7 +29,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // ---------- cấu hình
 const KNOWN_RETIRED_GEMINI_MODELS = new Set(['gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-3.1-flash-lite-preview', 'gemini-3-pro-preview']);
-let cfg = { root: '', theme: 'light', hotkey: 'Ctrl+Alt+S', hotkeyRegion: 'Ctrl+Alt+R', hotkeyAppend: 'Ctrl+Alt+A', hotkeyQuick: 'Alt+S', studyRemindMin: 30, provider: 'gemini', baseUrl: '', model: '', modelLists: {}, modelSelections: {}, explicitModelChoices: {}, autoName: true, autoLink: true, startOnLogin: true, keyEnc: '', keyPlain: '' };
+let cfg = { root: '', theme: 'light', hotkey: 'Ctrl+Alt+S', hotkeyRegion: 'Ctrl+Alt+R', hotkeyAppend: 'Ctrl+Alt+A', hotkeyQuick: 'Alt+S', hotkeyVerdict: 'Ctrl+Alt+V', studyRemindMin: 30, provider: 'gemini', baseUrl: '', model: '', modelLists: {}, modelSelections: {}, explicitModelChoices: {}, autoName: true, autoLink: true, startOnLogin: true, keyEnc: '', keyPlain: '', cCompilerPath: '', cppCompilerPath: '', pythonPath: '' };
 const cfgFile = () => path.join(app.getPath('userData'), 'config.json');
 function modelListKey(provider = cfg.provider, baseUrl = cfg.baseUrl) {
   return provider === 'openai-compatible' ? `openai-compatible:${String(baseUrl || '').trim().replace(/\/+$/, '')}` : 'gemini';
@@ -121,17 +124,18 @@ function applyStartOnLogin(enabled = cfg.startOnLogin) {
 }
 function getKey() { try { if (cfg.keyEnc && safeStorage.isEncryptionAvailable()) return safeStorage.decryptString(Buffer.from(cfg.keyEnc, 'base64')); } catch (e) {} return cfg.keyPlain || ''; }
 function setKey(k) { cfg.keyEnc = ''; cfg.keyPlain = ''; if (k) { try { if (safeStorage.isEncryptionAvailable()) cfg.keyEnc = safeStorage.encryptString(k).toString('base64'); else cfg.keyPlain = k; } catch (e) { cfg.keyPlain = k; } } saveCfg(); }
-const pubCfg = () => ({ root: cfg.root, hotkey: cfg.hotkey, hotkeyRegion: cfg.hotkeyRegion, hotkeyRegionOk, hotkeyAppend: cfg.hotkeyAppend, hotkeyAppendOk, hotkeyQuick: cfg.hotkeyQuick, hotkeyQuickOk, studyRemindMin: cfg.studyRemindMin, provider: cfg.provider, baseUrl: cfg.baseUrl, model: cfg.model, modelList: activeModelList(), modelListLoaded: Object.prototype.hasOwnProperty.call(cfg.modelLists, modelListKey()), autoName: cfg.autoName, autoLink: cfg.autoLink !== false, startOnLogin: cfg.startOnLogin, startupSupported, startupEnabled, startupError, hasKey: !!getKey(), hotkeyOk });
+const pubCfg = () => ({ root: cfg.root, hotkey: cfg.hotkey, hotkeyRegion: cfg.hotkeyRegion, hotkeyRegionOk, hotkeyAppend: cfg.hotkeyAppend, hotkeyAppendOk, hotkeyQuick: cfg.hotkeyQuick, hotkeyQuickOk, hotkeyVerdict: cfg.hotkeyVerdict, hotkeyVerdictOk, studyRemindMin: cfg.studyRemindMin, provider: cfg.provider, baseUrl: cfg.baseUrl, model: cfg.model, modelList: activeModelList(), modelListLoaded: Object.prototype.hasOwnProperty.call(cfg.modelLists, modelListKey()), autoName: cfg.autoName, autoLink: cfg.autoLink !== false, startOnLogin: cfg.startOnLogin, startupSupported, startupEnabled, startupError, hasKey: !!getKey(), hotkeyOk, cCompilerPath: cfg.cCompilerPath || '', cppCompilerPath: cfg.cppCompilerPath || '', pythonPath: cfg.pythonPath || '' });
 function registerHotkey() {
-  hotkeyOk = false; hotkeyRegionOk = false; hotkeyAppendOk = false; hotkeyQuickOk = false; try { globalShortcut.unregisterAll(); } catch (e) {}
+  hotkeyOk = false; hotkeyRegionOk = false; hotkeyAppendOk = false; hotkeyQuickOk = false; hotkeyVerdictOk = false; try { globalShortcut.unregisterAll(); } catch (e) {}
   try { hotkeyOk = !!cfg.hotkey && globalShortcut.register(cfg.hotkey, startCapture); } catch (e) { hotkeyOk = false; }
   try { hotkeyRegionOk = !!cfg.hotkeyRegion && globalShortcut.register(cfg.hotkeyRegion, startRegionCapture); } catch (e) { hotkeyRegionOk = false; }
   try { hotkeyAppendOk = !!cfg.hotkeyAppend && globalShortcut.register(cfg.hotkeyAppend, () => startAppendCapture()); } catch (e) { hotkeyAppendOk = false; }
   try { hotkeyQuickOk = !!cfg.hotkeyQuick && globalShortcut.register(cfg.hotkeyQuick, toggleQuick); } catch (e) { hotkeyQuickOk = false; }
+  try { hotkeyVerdictOk = !!cfg.hotkeyVerdict && globalShortcut.register(cfg.hotkeyVerdict, toggleVerdictDrawer); } catch (e) { hotkeyVerdictOk = false; }
 }
 
 // ---------- thư mục lịch sử (nguồn sự thật là File Explorer)
-const DAY_RE = /^\d{4}-\d{2}-\d{2}$/, GROUP_FILE = '.algooly-group.json', GROUP_FILE_OLD = '.algowiki-group.json', CODE_EXT = /\.(cpp|cc|cxx|c|py|java|js|kt|rs|go|cs)$/i, IMG_EXT = /\.(png|jpe?g|webp|bmp)$/i;
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/, GROUP_FILE = '.algooly-group.json', GROUP_FILE_OLD = '.algowiki-group.json', CODE_EXT = /\.(cpp|cc|cxx|c|h|hpp|py|java|js|mjs|ts|kt|rs|go|cs|rb|php|swift|txt|md)$/i, IMG_EXT = /\.(png|jpe?g|webp|gif|bmp)$/i;
 const groupMarker = dir => { const old = path.join(dir, GROUP_FILE_OLD); return fs.existsSync(old) ? old : path.join(dir, GROUP_FILE); };
 const ymd = ms => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const zipDefaultName = (date = new Date()) => {
@@ -141,7 +145,7 @@ const zipDefaultName = (date = new Date()) => {
 const hhmm = ms => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}h${String(d.getMinutes()).padStart(2, '0')}`; };
 function sanitize(s) { s = String(s || '').replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '').slice(0, 80).trim(); if (!s || /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(s)) s = 'problem'; return s; }
 // meta.json chỉ giữ các trường app thực sự dùng, và bỏ giá trị rỗng (null, '', false, [], {}) cho gọn.
-const META_ORDER = ['createdAt', 'source', 'aiAnalyzed', 'pending', 'parentId', 'star', 'solved', 'solvedAt', 'verdicts', 'imgRot',
+const META_ORDER = ['createdAt', 'source', 'aiAnalyzed', 'pending', 'parentId', 'star', 'solved', 'solvedAt', 'firstSolvedAt', 'timeToAcMs', 'verdicts', 'imgRot',
   'site', 'title', 'url', 'urlSource', 'rating', 'ratingStatus', 'ratingEstimate', 'ratingEstimateStatus', 'complexity', 'video', 'study'];
 const META_KEYS = new Set(META_ORDER);
 const emptyMetaValue = v => v === null || v === undefined || v === '' || v === false || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length);
@@ -171,9 +175,11 @@ function itemOf(dir, dayName, groupId = '') {
   const rotMap = meta.imgRot && typeof meta.imgRot === 'object' ? meta.imgRot : {};
   const imgs = imgFiles.map(f => ({ name: f.name, url: pathToFileURL(path.join(dir, f.name)).href + '?t=' + Math.round(f.mtime), rot: [90, 180, 270].includes(rotMap[f.name]) ? rotMap[f.name] : 0 }));
   return { id: path.relative(cfg.root, dir).split(path.sep).join('/'), name: path.basename(dir), day: dayName || ymd(createdAt), createdAt, count: files.length,
-    img: imgs[0] || null, imgs, sols: sols.map(f => ({ name: f.name, size: f.size })), hasSol: real.length > 0,
+    img: imgs[0] || null, imgs, sols: sols.map(f => ({ name: f.name, size: f.size, mtime: f.mtime })), hasSol: real.length > 0,
     solved: !!meta.solved, verdicts: Array.isArray(meta.verdicts) ? VERDICTS.filter(v => meta.verdicts.includes(v)) : [],
     solvedAt: meta.solved ? (meta.solvedAt || (real.length ? Math.min(...real.map(f => f.mtime)) : createdAt)) : 0,
+    firstSolvedAt: meta.firstSolvedAt || (meta.solved ? (meta.solvedAt || (real.length ? Math.min(...real.map(f => f.mtime)) : createdAt)) : 0),
+    timeToAcMs: typeof meta.timeToAcMs === 'number' && Number.isFinite(meta.timeToAcMs) && meta.timeToAcMs >= 0 ? meta.timeToAcMs : null,
     meta: { site: meta.site || '', title: meta.title || '', url: meta.url || '', urlSource: meta.urlSource || '', rating, ratingEstimate, ratingEstimateStatus: meta.ratingEstimateStatus || '', ratingStatus: meta.ratingStatus || '', star: !!meta.star, pending: !!meta.pending, parentId: groupId, complexity: meta.complexity || '', video: meta.video || '', videoUrl: videoUrlOf(dir, meta.video), study: meta.study || null },
     groupId };
 }
@@ -213,12 +219,48 @@ function scan() {
 let watcher, wTimer;
 function watchRoot() { try { if (watcher) watcher.close(); } catch (e) {} watcher = null; try { fs.mkdirSync(cfg.root, { recursive: true }); watcher = fs.watch(cfg.root, { recursive: true }, () => { clearTimeout(wTimer); wTimer = setTimeout(() => { if (Date.now() > quietUntil) send('history-changed'); }, 350); }); watcher.on('error', () => {}); } catch (e) {} }
 const ok = async fn => { try { return await fn(); } catch (e) { return { error: String(e && e.message || e) }; } };
-ipcMain.handle('h-scan', () => scan());
-ipcMain.handle('h-read', (_, id) => ok(() => { const d = safeDir(id), r = {}; for (const ext of ['cpp', 'py']) { const f = path.join(d, 'solution.' + ext); r[ext] = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : null; } return r; }));
+const syncProgressFile = () => syncProgressLog(scan().items, cfg.root, { onBeforeWrite: () => { quietUntil = Date.now() + 1000; } });
+let progressSyncT = null;
+const scheduleProgressSync = () => {
+  clearTimeout(progressSyncT);
+  progressSyncT = setTimeout(() => { try { syncProgressFile(); } catch (e) {} }, 250);
+};
+ipcMain.handle('h-scan', () => { scheduleProgressSync(); return scan(); });
+ipcMain.handle('p-get', () => ok(() => syncProgressFile()));
+ipcMain.handle('p-sync', () => ok(() => syncProgressFile()));
+ipcMain.handle('p-export', (_, dateStr, format = 'md') => ok(async () => {
+  const data = syncProgressFile();
+  const fmt = ['md', 'json', 'csv', 'txt'].includes(String(format || '').toLowerCase()) ? String(format).toLowerCase() : 'md';
+  const repDate = getDailyReport(data, dateStr).date;
+  const filters = {
+    md: [{ name: 'Markdown', extensions: ['md'] }, { name: 'All Files', extensions: ['md', 'json', 'csv', 'txt'] }],
+    json: [{ name: 'JSON', extensions: ['json'] }, { name: 'All Files', extensions: ['json', 'md', 'csv', 'txt'] }],
+    csv: [{ name: 'CSV', extensions: ['csv'] }, { name: 'All Files', extensions: ['csv', 'md', 'json', 'txt'] }],
+    txt: [{ name: 'Text', extensions: ['txt'] }, { name: 'All Files', extensions: ['txt', 'md', 'json', 'csv'] }]
+  }[fmt];
+  const r = await dialog.showSaveDialog(win, { title: 'Daily Progress Report', defaultPath: path.join(app.getPath('documents'), `daily-report-${repDate}.${fmt}`), filters });
+  if (r.canceled || !r.filePath) return { canceled: true };
+  const chosenExt = path.extname(r.filePath).slice(1).toLowerCase();
+  const out = formatDailyReportExport(data, dateStr, ['md', 'json', 'csv', 'txt'].includes(chosenExt) ? chosenExt : fmt);
+  fs.writeFileSync(r.filePath, out.content, 'utf8');
+  try { shell.showItemInFolder(r.filePath); } catch (e) {}
+  return { ok: true, filePath: r.filePath, date: out.date, format: out.format };
+}));
+ipcMain.handle('h-read', (_, id) => ok(() => {
+  const d = safeDir(id), r = {};
+  for (const ext of WRITE_SOL_EXTENSIONS) {
+    const f = path.join(d, 'solution.' + ext);
+    if (fs.existsSync(f)) r[ext] = fs.readFileSync(f, 'utf8');
+    else if (ext === 'cpp' || ext === 'c' || ext === 'py') r[ext] = null;
+  }
+  return r;
+}));
 ipcMain.handle('h-write', (_, id, ext, content) => ok(() => {
-  if (!/^(cpp|py)$/.test(ext)) throw new Error('bad ext');
+  const cleanExt = String(ext || '').toLowerCase();
+  if (!WRITE_SOL_EXTENSIONS.includes(cleanExt)) throw new Error('bad ext');
   const d = safeDir(id), text = String(content), m = readMeta(d);
-  fs.writeFileSync(path.join(d, 'solution.' + ext), text);
+  fs.writeFileSync(path.join(d, 'solution.' + cleanExt), text);
+  scheduleProgressSync();
   if (text.trim() && cfg.autoName && getKey() && cfg.model && m.source === 'manual' && !m.aiAnalyzed && !m.title && !m.pending && DEFAULT_PROBLEM_NAME.test(path.basename(d))) {
     writeMeta(d, { pending: true, aiAnalyzed: true });
     setImmediate(() => autoNameDir(d).catch(e => console.error('Automatic problem naming failed:', e)));
@@ -228,11 +270,17 @@ ipcMain.handle('h-write', (_, id, ext, content) => ok(() => {
 ipcMain.handle('h-pick-solution', (_, id) => ok(async () => {
   safeDir(id);
   const r = await dialog.showOpenDialog(win, { title: L().pickSol, properties: ['openFile'], defaultPath: app.getPath('documents'),
-    filters: [{ name: 'C++ / Python', extensions: ['cpp', 'cc', 'cxx', 'c', 'py'] }, { name: 'C++', extensions: ['cpp', 'cc', 'cxx', 'c'] }, { name: 'Python', extensions: ['py'] }] });
+    filters: [
+      { name: 'Code & Text', extensions: ['cpp', 'cc', 'cxx', 'c', 'h', 'hpp', 'py', 'java', 'js', 'mjs', 'ts', 'kt', 'rs', 'go', 'cs', 'rb', 'php', 'swift', 'txt', 'md'] },
+      { name: 'C / C++', extensions: ['cpp', 'cc', 'cxx', 'c', 'h', 'hpp'] },
+      { name: 'Python', extensions: ['py'] },
+      { name: 'Java / JS / TS', extensions: ['java', 'js', 'mjs', 'ts'] },
+      { name: 'Text / Markdown', extensions: ['txt', 'md'] }
+    ] });
   if (r.canceled || !r.filePaths[0]) return { canceled: true };
   const f = r.filePaths[0]; if (fs.statSync(f).size > 2 * 1024 * 1024) throw new Error(L().fileTooBig);
   const buf = fs.readFileSync(f); if (buf.includes(0)) throw new Error(L().notText);
-  return { name: path.basename(f), ext: /\.py$/i.test(f) ? 'py' : 'cpp', text: buf.toString('utf8').replace(/^\uFEFF/, '') };
+  return { name: path.basename(f), ext: normalizeSolExt(f), text: buf.toString('utf8').replace(/^\uFEFF/, '') };
 }));
 // ---------- sao lưu: xuất / nhập file zip
 const zipSafeSeg = s => String(s).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/[. ]+$/, '') || '_';
@@ -308,22 +356,112 @@ async function importZip(file) {
     return { imported, skipped };
   } finally { try { z.close(); } catch (e) {} }
 }
-ipcMain.handle('h-export-zip', () => ok(async () => {
-  const r = await dialog.showSaveDialog(win, { title: L().exportTitle, defaultPath: path.join(app.getPath('documents'), zipDefaultName()), filters: [{ name: 'ZIP', extensions: ['zip'] }] });
+async function exportHistoryJsonBundle(out, selectedIds) {
+  const root = path.resolve(cfg.root), outAbs = path.resolve(out);
+  let roots = [{ dir: root, rel: '' }];
+  if (selectedIds !== undefined) {
+    if (!Array.isArray(selectedIds) || !selectedIds.length || selectedIds.length > 500) throw new Error('invalid selection');
+    const scanned = scan(), valid = new Set([...scanned.items, ...scanned.groups].map(item => item.id));
+    const paths = [...new Set(selectedIds.map(id => { if (typeof id !== 'string' || !valid.has(id)) throw new Error('invalid selection entry'); return safeDir(id); }))];
+    const topLevelPaths = paths.filter(source => !paths.some(other => source !== other && source.startsWith(other + path.sep)));
+    roots = topLevelPaths.map(dir => ({ dir, rel: path.relative(root, dir).split(path.sep).join('/') }));
+  }
+  const entries = []; let problems = 0;
+  const walk = (dir, rel) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, e.name), r = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) walk(full, r);
+      else if (e.isFile() && path.resolve(full) !== outAbs) {
+        if (e.name === 'meta.json') problems++;
+        try {
+          const buf = fs.readFileSync(full);
+          if (buf.length > 15 * 1024 * 1024) continue;
+          entries.push({ path: r, encoding: 'base64', data: buf.toString('base64') });
+        } catch (err) {}
+      }
+    }
+  };
+  fs.mkdirSync(root, { recursive: true });
+  for (const entry of roots) walk(entry.dir, entry.rel);
+  const bundle = { app: 'Algooly', format: 1, type: 'history', exportedAt: new Date().toISOString(), problems, entries };
+  fs.writeFileSync(out, JSON.stringify(bundle), 'utf8');
+  return { count: problems, files: entries.length };
+}
+async function importHistoryJsonBundle(file) {
+  const root = path.resolve(cfg.root); fs.mkdirSync(root, { recursive: true });
+  const raw = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
+  const data = JSON.parse(raw);
+  if (!data || !Array.isArray(data.entries)) throw new Error('Invalid history JSON');
+  const files = data.entries.map(e => ({ e, parts: zipParts(e && e.path) })).filter(f => f.parts && typeof f.e.data === 'string');
+  const dirOf = f => f.parts.slice(0, -1).join('/'), base = f => f.parts[f.parts.length - 1];
+  const problemDirs = new Map(), markers = new Map(); let skipped = 0;
+  for (const f of files) {
+    const buf = Buffer.from(f.e.data, f.e.encoding === 'utf8' ? 'utf8' : 'base64');
+    if (base(f) === 'meta.json' && f.parts.length > 1) {
+      try { const meta = JSON.parse(buf.toString('utf8').replace(/^\uFEFF/, '')); if (!meta || typeof meta !== 'object' || Array.isArray(meta)) throw new Error('bad meta'); delete meta.pending; problemDirs.set(dirOf(f), meta); }
+      catch (err) { skipped++; }
+    } else if ((base(f) === GROUP_FILE || base(f) === GROUP_FILE_OLD) && f.parts.length > 1) {
+      markers.set(dirOf(f), buf);
+    }
+  }
+  const owner = d => { let best = ''; for (const p of problemDirs.keys()) if ((d === p || d.startsWith(p + '/')) && p.length > best.length) best = p; return best; };
+  const dest = new Map(); let imported = 0;
+  for (const [pd, meta] of problemDirs) {
+    const segs = pd.split('/'); let parent = root;
+    for (let i = 0; i < segs.length - 1; i++) {
+      parent = path.join(parent, zipSafeSeg(segs[i])); fs.mkdirSync(parent, { recursive: true });
+      const mk = markers.get(segs.slice(0, i + 1).join('/'));
+      if (mk && !fs.existsSync(groupMarker(parent))) fs.writeFileSync(path.join(parent, GROUP_FILE), mk);
+    }
+    const target = uniqueDir(parent, zipSafeSeg(segs[segs.length - 1])); fs.mkdirSync(target, { recursive: true });
+    fs.writeFileSync(path.join(target, 'meta.json'), JSON.stringify(meta, null, 2));
+    dest.set(pd, target); imported++;
+  }
+  for (const f of files) {
+    const d = dirOf(f), pd = owner(d); if (!pd || !dest.has(pd)) continue;
+    if (d === pd && base(f) === 'meta.json') continue;
+    const outPath = path.join(dest.get(pd), ...f.parts.slice(pd.split('/').length).map(zipSafeSeg));
+    fs.mkdirSync(path.dirname(outPath), { recursive: true });
+    fs.writeFileSync(outPath, Buffer.from(f.e.data, f.e.encoding === 'utf8' ? 'utf8' : 'base64'));
+  }
+  return { imported, skipped };
+}
+const exportHistoryFile = (out, selectedIds) => /\.json$/i.test(out) ? exportHistoryJsonBundle(out, selectedIds) : exportZip(out, selectedIds);
+async function importHistoryFile(file) {
+  if (/\.json$/i.test(file)) return importHistoryJsonBundle(file);
+  const head = fs.readFileSync(file, { encoding: null }).slice(0, 64).toString('utf8').trimStart();
+  if (head.startsWith('{')) return importHistoryJsonBundle(file);
+  return importZip(file);
+}
+ipcMain.handle('h-export-zip', (_, format = 'zip') => ok(async () => {
+  const fmt = ['zip', 'algooly', 'json'].includes(String(format || '').toLowerCase()) ? String(format).toLowerCase() : 'zip';
+  const defName = zipDefaultName().replace(/\.zip$/i, '.' + fmt);
+  const filters = fmt === 'json'
+    ? [{ name: 'JSON', extensions: ['json'] }, { name: 'Algooly Archive', extensions: ['zip', 'algooly'] }]
+    : fmt === 'algooly'
+      ? [{ name: 'Algooly Archive', extensions: ['algooly', 'zip'] }, { name: 'JSON', extensions: ['json'] }]
+      : [{ name: 'Algooly Archive', extensions: ['zip', 'algooly'] }, { name: 'JSON', extensions: ['json'] }];
+  const r = await dialog.showSaveDialog(win, { title: L().exportTitle, defaultPath: path.join(app.getPath('documents'), defName), filters });
   if (r.canceled || !r.filePath) return { canceled: true };
-  const out = await exportZip(r.filePath); try { shell.showItemInFolder(r.filePath); } catch (e) {} return out;
+  const out = await exportHistoryFile(r.filePath); try { shell.showItemInFolder(r.filePath); } catch (e) {} return out;
 }));
-ipcMain.handle('h-export-selection-zip', (_, ids) => ok(async () => {
+ipcMain.handle('h-export-selection-zip', (_, ids, format = 'zip') => ok(async () => {
   if (!Array.isArray(ids) || !ids.length || ids.length > 500) throw new Error('invalid selection');
-  const r = await dialog.showSaveDialog(win, { title: L().exportTitle, defaultPath: path.join(app.getPath('documents'), zipDefaultName()), filters: [{ name: 'ZIP', extensions: ['zip'] }] });
+  const fmt = ['zip', 'algooly', 'json'].includes(String(format || '').toLowerCase()) ? String(format).toLowerCase() : 'zip';
+  const defName = zipDefaultName().replace(/\.zip$/i, '.' + fmt);
+  const filters = fmt === 'json'
+    ? [{ name: 'JSON', extensions: ['json'] }, { name: 'Algooly Archive', extensions: ['zip', 'algooly'] }]
+    : [{ name: 'Algooly Archive', extensions: ['zip', 'algooly'] }, { name: 'JSON', extensions: ['json'] }];
+  const r = await dialog.showSaveDialog(win, { title: L().exportTitle, defaultPath: path.join(app.getPath('documents'), defName), filters });
   if (r.canceled || !r.filePath) return { canceled: true };
-  const result = await exportZip(r.filePath, ids); try { shell.showItemInFolder(r.filePath); } catch (e) {} return result;
+  const result = await exportHistoryFile(r.filePath, ids); try { shell.showItemInFolder(r.filePath); } catch (e) {} return result;
 }));
 ipcMain.handle('h-import-zip', () => ok(async () => {
-  const r = await dialog.showOpenDialog(win, { title: L().importTitle, properties: ['openFile'], filters: [{ name: 'ZIP', extensions: ['zip'] }] });
+  const r = await dialog.showOpenDialog(win, { title: L().importTitle, properties: ['openFile'],
+    filters: [{ name: 'Algooly Backup', extensions: ['zip', 'algooly', 'json'] }, { name: 'ZIP / Archive', extensions: ['zip', 'algooly'] }, { name: 'JSON', extensions: ['json'] }] });
   if (r.canceled || !r.filePaths[0]) return { canceled: true };
-  let res; try { res = await importZip(r.filePaths[0]); } catch (e) { throw new Error(`${L().zipBad}: ${String(e.message || e).slice(0, 80)}`); }
-  send('history-changed'); return res;
+  let res; try { res = await importHistoryFile(r.filePaths[0]); } catch (e) { throw new Error(`${L().zipBad}: ${String(e.message || e).slice(0, 80)}`); }
+  send('history-changed'); scheduleProgressSync(); return res;
 }));
 function repairImportedFolder(dir, parentId = '') {
   const marker = groupMarker(dir);
@@ -353,61 +491,66 @@ ipcMain.handle('h-import-folder', () => ok(async () => {
     throw e;
   }
 }));
-const LIBRARY_ZIP_NAME = 'algooly-library.json', LIBRARY_ZIP_LIMIT = 20 * 1024 * 1024;
-async function exportLibraryZip(out, payload) {
-  const data = Buffer.from(JSON.stringify(payload), 'utf8');
-  if (data.length > LIBRARY_ZIP_LIMIT) throw new Error(L().libTooBig);
-  const yazl = require('yazl'), zip = new yazl.ZipFile();
-  zip.addBuffer(data, LIBRARY_ZIP_NAME);
-  await new Promise((res, rej) => { const w = fs.createWriteStream(out); w.on('close', res); w.on('error', rej); zip.outputStream.on('error', rej).pipe(w); zip.end(); });
-  return { count: payload.items.length };
-}
-async function importLibraryZip(file) {
-  const yauzl = require('yauzl');
-  if (fs.statSync(file).size > LIBRARY_ZIP_LIMIT + 5 * 1024 * 1024) throw new Error(L().libTooBig);
-  const z = await new Promise((res, rej) => yauzl.open(file, { lazyEntries: true, autoClose: false, validateEntrySizes: true, decodeStrings: false }, (e, zf) => e ? rej(e) : res(zf)));
-  try {
-    const entries = await new Promise((res, rej) => { const out = []; z.on('entry', en => { en.fileName = zipName(en); out.push(en); z.readEntry(); }); z.on('end', () => res(out)); z.on('error', rej); z.readEntry(); });
-    if (entries.length !== 1 || entries[0].fileName !== LIBRARY_ZIP_NAME || entries[0].uncompressedSize > LIBRARY_ZIP_LIMIT) throw new Error('Invalid library archive');
-    const buf = await new Promise((res, rej) => z.openReadStream(entries[0], (e, stream) => {
-      if (e) return rej(e);
-      const chunks = []; let size = 0;
-      stream.on('data', chunk => { size += chunk.length; if (size > LIBRARY_ZIP_LIMIT) { stream.destroy(); rej(new Error('Library archive is too large')); } else chunks.push(chunk); });
-      stream.on('end', () => res(Buffer.concat(chunks))); stream.on('error', rej);
-    }));
-    return validateLibraryPayload(JSON.parse(buf.toString('utf8')));
-  } finally { try { z.close(); } catch (e) {} }
-}
-function validateLibraryPayload(payload) {
-  if (!payload || payload.app !== 'Algooly' || payload.format !== 1 || !Array.isArray(payload.items) || payload.items.length > 5000) throw new Error('Invalid library archive');
-  const ids = new Set();
-  for (const item of payload.items) {
-    if (!item || typeof item !== 'object' || Array.isArray(item) || typeof item.id !== 'string' || !item.id || item.id.length > 240 || !item.names || typeof item.names !== 'object' || Array.isArray(item.names) || ids.has(item.id)) throw new Error('Invalid library item');
-    ids.add(item.id);
+const approvedIdePaths = new Set();
+const approvedIdeDirs = new Set();
+function normalizeAllowedIdePaths() {
+  if (!Array.isArray(cfg.ideAllowedPaths)) cfg.ideAllowedPaths = [];
+  for (const p of cfg.ideAllowedPaths) {
+    if (typeof p === 'string' && p.trim()) approvedIdePaths.add(path.resolve(p.trim()));
   }
-  return payload;
 }
-function importLibraryFolder(folder) {
-  const file = path.join(path.resolve(folder), LIBRARY_ZIP_NAME), stat = fs.lstatSync(file);
-  if (!stat.isFile() || stat.isSymbolicLink()) throw new Error('Library folder must contain algooly-library.json');
-  if (stat.size > LIBRARY_ZIP_LIMIT) throw new Error(L().libTooBig);
-  return validateLibraryPayload(JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')));
+function rememberApprovedIdePath(absPath) {
+  approvedIdePaths.add(absPath);
+  const list = Array.isArray(cfg.ideAllowedPaths) ? cfg.ideAllowedPaths.filter(x => x !== absPath) : [];
+  list.unshift(absPath);
+  cfg.ideAllowedPaths = list.slice(0, 50);
+  saveCfg();
 }
-ipcMain.handle('lib-export-zip', (_, payload) => ok(async () => {
-  if (!payload || payload.app !== 'Algooly' || payload.format !== 1 || !Array.isArray(payload.items) || payload.items.length > 5000) throw new Error('Invalid library data');
-  const r = await dialog.showSaveDialog(win, { title: L().libExportTitle, defaultPath: path.join(app.getPath('documents'), zipDefaultName()), filters: [{ name: 'ZIP', extensions: ['zip'] }] });
+ipcMain.handle('ide-pick-save-path', (_, opts = {}) => ok(async () => {
+  normalizeAllowedIdePaths();
+  const o = opts && typeof opts === 'object' ? opts : {};
+  const suggestedName = path.basename(String(o.suggestedName || 'main.cpp').trim() || 'main.cpp');
+  const cur = typeof o.currentPath === 'string' && o.currentPath.trim() ? path.resolve(o.currentPath.trim()) : '';
+  const baseDir = cur ? path.dirname(cur) : (cfg.root || app.getPath('documents'));
+  if (o.mode === 'dir') {
+    const r = await dialog.showOpenDialog(win, { defaultPath: baseDir, properties: ['openDirectory', 'createDirectory'] });
+    if (r.canceled || !r.filePaths[0]) return { canceled: true };
+    const dir = path.resolve(r.filePaths[0]);
+    approvedIdeDirs.add(dir);
+    const target = path.join(dir, suggestedName);
+    rememberApprovedIdePath(target);
+    return { path: target, dir, name: suggestedName };
+  }
+  const r = await dialog.showSaveDialog(win, {
+    defaultPath: cur || path.join(baseDir, suggestedName),
+    filters: [
+      { name: 'Source Code', extensions: ['cpp', 'c', 'py', 'cc', 'cxx', 'h', 'hpp', 'txt'] },
+      { name: 'All Files', extensions: ['*'] }
+    ]
+  });
   if (r.canceled || !r.filePath) return { canceled: true };
-  const result = await exportLibraryZip(r.filePath, payload); try { shell.showItemInFolder(r.filePath); } catch (e) {} return result;
+  const target = path.resolve(r.filePath);
+  rememberApprovedIdePath(target);
+  return { path: target, dir: path.dirname(target), name: path.basename(target) };
 }));
-ipcMain.handle('lib-import-zip', () => ok(async () => {
-  const r = await dialog.showOpenDialog(win, { title: L().libImportTitle, properties: ['openFile'], filters: [{ name: 'ZIP', extensions: ['zip'] }] });
-  if (r.canceled || !r.filePaths[0]) return { canceled: true };
-  try { return await importLibraryZip(r.filePaths[0]); } catch (e) { throw new Error(`${L().libZipBad}: ${String(e.message || e).slice(0, 80)}`); }
-}));
-ipcMain.handle('lib-import-folder', () => ok(async () => {
-  const r = await dialog.showOpenDialog(win, { title: L().libImportFolderTitle, properties: ['openDirectory'] });
-  if (r.canceled || !r.filePaths[0]) return { canceled: true };
-  try { return importLibraryFolder(r.filePaths[0]); } catch (e) { throw new Error(`${L().libZipBad}: ${String(e.message || e).slice(0, 80)}`); }
+ipcMain.handle('ide-save-file', (_, payload = {}) => ok(() => {
+  normalizeAllowedIdePaths();
+  const req = payload && typeof payload === 'object' ? payload : {};
+  const code = String(req.code || '');
+  if (code.length > 500000) throw new Error('Source exceeds 500 KB limit.');
+  const rawPath = String(req.path || '').trim();
+  if (!rawPath) throw new Error('Save path is required.');
+  const root = path.resolve(cfg.root);
+  const abs = path.isAbsolute(rawPath) ? path.resolve(rawPath) : path.resolve(root, rawPath);
+  const rel = path.relative(root, abs);
+  const insideRoot = !!rel && !rel.startsWith('..') && !path.isAbsolute(rel);
+  if (!insideRoot && !approvedIdePaths.has(abs) && !approvedIdeDirs.has(path.dirname(abs))) {
+    throw new Error('Choose a destination folder using Browse.');
+  }
+  fs.mkdirSync(path.dirname(abs), { recursive: true });
+  fs.writeFileSync(abs, code, 'utf8');
+  if (insideRoot) { send('history-changed'); scheduleProgressSync(); }
+  return { ok: true, path: abs, displayPath: abs, name: path.basename(abs) };
 }));
 ipcMain.handle('h-active', (_, id) => ok(() => { activeDir = id ? safeDir(id) : ''; if (activeDir) lastDir = activeDir; return true; }));
 ipcMain.handle('h-add-image', (_, id, kind) => ok(async () => {
@@ -415,7 +558,7 @@ ipcMain.handle('h-add-image', (_, id, kind) => ok(async () => {
   if (kind === 'region') { setTimeout(() => startAppendCapture(dir), 120); return { started: true }; }
   if (kind === 'paste') { const img = clipboard.readImage(); if (img.isEmpty()) throw new Error(L().noClipImg); addImageBuf(dir, img.toPNG()); send('history-changed'); afterImagesAdded(dir); return { added: 1 }; }
   if (kind === 'file') {
-    const r = await dialog.showOpenDialog(win, { title: L().pickImg, properties: ['openFile', 'multiSelections'], filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp'] }] });
+    const r = await dialog.showOpenDialog(win, { title: L().pickImg, properties: ['openFile', 'multiSelections'], filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'] }] });
     if (r.canceled || !r.filePaths.length) return { canceled: true };
     let n = 0; for (const f of r.filePaths.slice(0, 20)) { try { if (fs.statSync(f).size > 30 * 1024 * 1024) continue; addImageBuf(dir, fs.readFileSync(f), path.extname(f).slice(1).toLowerCase().replace('jpeg', 'jpg') || 'png'); n++; } catch (e) {} }
     send('history-changed'); if (n) afterImagesAdded(dir); return { added: n };
@@ -426,8 +569,8 @@ ipcMain.handle('h-del-image', (_, id, name) => ok(async () => {
   const f = path.join(safeDir(id), path.basename(String(name))); if (!IMG_EXT.test(f) || !fs.existsSync(f)) throw new Error('image not found');
   try { await shell.trashItem(f); } catch (e) { fs.rmSync(f, { force: true }); } send('history-changed'); return true;
 }));
-ipcMain.handle('h-meta', (_, id, patch) => ok(() => { const p = { ...(patch || {}) }; if (Object.prototype.hasOwnProperty.call(p, 'url')) p.urlSource = p.url ? 'manual' : ''; const d = safeDir(id); if (p.solved === true && studyId && (readMeta(d).study || {}).startedAt === studyId) stopStudy(true); writeMeta(d, p); return true; }));
-ipcMain.handle('h-delete', (_, id) => ok(async () => { const d = safeDir(id); try { await shell.trashItem(d); } catch (e) { fs.rmSync(d, { recursive: true, force: true }); } const par = path.dirname(d); try { if (DAY_RE.test(path.basename(par)) && !fs.readdirSync(par).length) fs.rmdirSync(par); } catch (e) {} return true; }));
+ipcMain.handle('h-meta', (_, id, patch) => ok(() => { const p = { ...(patch || {}) }; if (Object.prototype.hasOwnProperty.call(p, 'url')) p.urlSource = p.url ? 'manual' : ''; const d = safeDir(id); const cur = readMeta(d); if (p.solved === true) { if (!p.solvedAt) p.solvedAt = cur.solvedAt || Date.now(); if (!cur.firstSolvedAt && !p.firstSolvedAt) p.firstSolvedAt = p.solvedAt; if (studyId && (cur.study || {}).startedAt === studyId) stopStudy(true); } writeMeta(d, p); scheduleProgressSync(); return true; }));
+ipcMain.handle('h-delete', (_, id) => ok(async () => { const d = safeDir(id); try { await shell.trashItem(d); } catch (e) { fs.rmSync(d, { recursive: true, force: true }); } const par = path.dirname(d); try { if (DAY_RE.test(path.basename(par)) && !fs.readdirSync(par).length) fs.rmdirSync(par); } catch (e) {} scheduleProgressSync(); return true; }));
 ipcMain.handle('h-delete-many', (_, ids) => ok(async () => {
   if (!Array.isArray(ids) || !ids.length || ids.length > 500) throw new Error('invalid selection');
   const scanned = scan(), entries = ids.map(id => {
@@ -443,7 +586,7 @@ ipcMain.handle('h-delete-many', (_, ids) => ok(async () => {
     catch (e) { throw new Error(`deleted ${removed.length} of ${roots.length} selected folders; failed on ${entry.id}: ${e.message}`); }
     removed.push(entry.id);
   }
-  send('history-changed'); return removed;
+  send('history-changed'); scheduleProgressSync(); return removed;
 }));
 function updateGroupTreeMetadata(dir, parentId = '') {
   const marker = groupMarker(dir);
@@ -459,14 +602,17 @@ function updateGroupTreeMetadata(dir, parentId = '') {
   }
 }
 ipcMain.handle('h-rename', (_, id, name) => ok(() => {
-  const d = safeDir(id), nd = path.join(path.dirname(d), sanitize(name));
+  const trimmed = String(name || '').trim();
+  const d = safeDir(id), nd = path.join(path.dirname(d), sanitize(trimmed));
   if (nd !== d) { if (fs.existsSync(nd)) throw new Error('exists'); fs.renameSync(d, nd); }
   const marker = groupMarker(nd);
   if (fs.existsSync(marker)) {
     const parentDir = path.dirname(nd), parentId = fs.existsSync(groupMarker(parentDir)) ? path.relative(cfg.root, parentDir).split(path.sep).join('/') : '';
     updateGroupTreeMetadata(nd, parentId);
+  } else {
+    writeMeta(nd, { title: trimmed });
   }
-  send('history-changed'); return path.relative(cfg.root, nd).split(path.sep).join('/');
+  send('history-changed'); scheduleProgressSync(); return path.relative(cfg.root, nd).split(path.sep).join('/');
 }));
 ipcMain.handle('h-new-group', (_, name, parentId) => ok(() => {
   const parent = parentId ? safeDir(parentId) : cfg.root;
@@ -538,13 +684,14 @@ ipcMain.handle('h-copy-many', (_, ids, parentId) => ok(() => {
       throw new Error(`copied ${copied.length} of ${entries.length} selected folders; ${e.message}`);
     }
   }
-  send('history-changed'); return copied;
+  send('history-changed'); scheduleProgressSync(); return copied;
 }));
 ipcMain.handle('h-new', (_, name, parentId) => ok(() => {
   const now = Date.now(), parent = parentId ? safeDir(parentId) : path.join(cfg.root, ymd(now));
   if (parentId && !fs.existsSync(groupMarker(parent))) throw new Error('invalid parent folder');
   fs.mkdirSync(parent, { recursive: true }); const d = uniqueDir(parent, sanitize(name)); fs.mkdirSync(d);
   writeMeta(d, { createdAt: now, source: 'manual', aiAnalyzed: false, parentId: parentId || '' });
+  scheduleProgressSync();
   return path.relative(cfg.root, d).split(path.sep).join('/');
 }));
 ipcMain.handle('h-open', (_, id) => ok(async () => { await shell.openPath(id ? safeDir(id) : cfg.root); return true; }));
@@ -570,7 +717,8 @@ ipcMain.handle('h-pickroot', async () => { const r = await dialog.showOpenDialog
 ipcMain.handle('cfg-get', () => pubCfg());
 ipcMain.handle('network-status', () => net.isOnline());
 ipcMain.handle('cfg-set', (_, p) => {
-  for (const k of ['hotkey', 'hotkeyRegion', 'hotkeyAppend', 'hotkeyQuick', 'autoName', 'autoLink']) if (p && p[k] !== undefined) cfg[k] = p[k];
+  for (const k of ['hotkey', 'hotkeyRegion', 'hotkeyAppend', 'hotkeyQuick', 'hotkeyVerdict', 'autoName', 'autoLink']) if (p && p[k] !== undefined) cfg[k] = p[k];
+  for (const k of ['cCompilerPath', 'cppCompilerPath', 'pythonPath']) if (p && p[k] !== undefined) cfg[k] = typeof p[k] === 'string' ? p[k].trim().slice(0, 500) : '';
   if (p && p.provider !== undefined) {
     const provider = p.provider === 'openai-compatible' ? 'openai-compatible' : 'gemini';
     if (provider !== cfg.provider) {
@@ -587,7 +735,7 @@ ipcMain.handle('cfg-set', (_, p) => {
     if (!startupSupported) startupError = 'Start at login is not supported on this platform.';
     else if (applyStartOnLogin(!!p.startOnLogin)) cfg.startOnLogin = !!p.startOnLogin;
   }
-  saveCfg(); if (p && (p.hotkey !== undefined || p.hotkeyRegion !== undefined || p.hotkeyAppend !== undefined || p.hotkeyQuick !== undefined)) { registerHotkey(); buildTray(); } return pubCfg();
+  saveCfg(); if (p && (p.hotkey !== undefined || p.hotkeyRegion !== undefined || p.hotkeyAppend !== undefined || p.hotkeyQuick !== undefined || p.hotkeyVerdict !== undefined)) { registerHotkey(); buildTray(); } return pubCfg();
 });
 ipcMain.handle('key-set', (_, k) => { setKey(String(k || '').trim()); resetModelChoice(); saveCfg(); return pubCfg(); });
 
@@ -1142,7 +1290,7 @@ async function saveCapture(buf) {
   const ai = cfg.autoName && !!getKey() && !!cfg.model; writeMeta(dir, { createdAt: now, source: 'capture', pending: ai, aiAnalyzed: ai }); startStudy(dir); send('history-changed');
   showNotify('Algooly', L().saved + ': ' + path.basename(dir));
   let nm = path.basename(dir); if (ai) { try { nm = await autoNameDir(dir) || nm; } catch (e) { console.error('Automatic problem naming failed:', e); } }
-  send('history-new', path.relative(cfg.root, path.join(dd, nm)).split(path.sep).join('/'), nm); send('history-changed'); return nm;
+  send('history-new', path.relative(cfg.root, path.join(dd, nm)).split(path.sep).join('/'), nm); send('history-changed'); scheduleProgressSync(); return nm;
 }
 
 
@@ -1192,7 +1340,7 @@ function openFromTray() { if (!win || !startupWindowReady || !startupThemeReady)
 function buildTray() {
   if (!tray) { const img = (process.platform === 'win32' ? nativeImage.createFromPath(path.join(__dirname, 'renderer/icon.ico')) : nativeImage.createFromPath(path.join(__dirname, 'renderer/icon.png')).resize({ width: 32, height: 32 })); tray = new Tray(img); tray.on('click', openFromTray); tray.on('double-click', openFromTray); }
   tray.setToolTip(L().tip);
-  tray.setContextMenu(Menu.buildFromTemplate([{ label: L().open, click: openFromTray }, { label: L().capture + (cfg.hotkey ? '  (' + cfg.hotkey + ')' : ''), click: () => setTimeout(startCapture, 150) }, { label: L().captureRegion + (cfg.hotkeyRegion ? '  (' + cfg.hotkeyRegion + ')' : ''), click: () => setTimeout(startRegionCapture, 150) }, { label: L().captureAppend + (cfg.hotkeyAppend ? '  (' + cfg.hotkeyAppend + ')' : ''), click: () => setTimeout(() => startAppendCapture(), 150) }, { type: 'separator' }, { label: L().close, click: () => { quitting = true; app.quit(); } }]));
+  tray.setContextMenu(Menu.buildFromTemplate([{ label: L().open, click: openFromTray }, { label: L().verdictDrawer + (cfg.hotkeyVerdict ? '  (' + cfg.hotkeyVerdict + ')' : ''), click: () => setTimeout(toggleVerdictDrawer, 100) }, { label: L().capture + (cfg.hotkey ? '  (' + cfg.hotkey + ')' : ''), click: () => setTimeout(startCapture, 150) }, { label: L().captureRegion + (cfg.hotkeyRegion ? '  (' + cfg.hotkeyRegion + ')' : ''), click: () => setTimeout(startRegionCapture, 150) }, { label: L().captureAppend + (cfg.hotkeyAppend ? '  (' + cfg.hotkeyAppend + ')' : ''), click: () => setTimeout(() => startAppendCapture(), 150) }, { type: 'separator' }, { label: L().close, click: () => { quitting = true; app.quit(); } }]));
 }
 function create() {
   startupWindowReady = false; startupThemeReady = false;
@@ -1249,20 +1397,68 @@ function runTool(cmds, args, input, accept) { // first command that exists (and 
     next();
   });
 }
-ipcMain.handle('h-check', async (_, lang, code) => {
+ipcMain.handle('h-check', async (_, langArg, code) => {
   code = String(code || ''); if (code.length > 300000) return { tool: '', diags: [] };
   try {
-    if (lang === 'py') {
-      const r = await runTool(['python3', 'python', 'py'], ['-c', PY_CHECK], code, x => x.out.trim().startsWith('['));
+    if (langArg === 'py') {
+      const r = await runTool([cfg.pythonPath, 'python3', 'python', 'py'].filter(Boolean), ['-c', PY_CHECK], code, x => x.out.trim().startsWith('['));
       return r ? { tool: 'Python', diags: JSON.parse(r.out.trim()) } : { tool: '', diags: [] };
     }
-    const r = await runTool(['g++', 'clang++'], ['-fsyntax-only', '-w', '-fmax-errors=10', '-fno-diagnostics-color', '-std=c++17', '-x', 'c++', '-'], code);
+    const isC = langArg === 'c';
+    const cmds = isC ? [cfg.cCompilerPath, 'gcc', 'clang'].filter(Boolean) : [cfg.cppCompilerPath, 'g++', 'clang++'].filter(Boolean);
+    const args = ['-fsyntax-only', '-w', '-fmax-errors=10', '-fno-diagnostics-color', '-std=' + (isC ? 'c17' : 'c++17'), '-x', isC ? 'c' : 'c++', '-'];
+    const r = await runTool(cmds, args, code);
     if (!r) return { tool: '', diags: [] };
     const diags = [], re = /^<stdin>:(\d+):(\d+): (?:fatal )?error: (.*)$/gm; let m;
     while ((m = re.exec(r.err)) && diags.length < 20) diags.push({ line: +m[1], col: +m[2], msg: m[3] });
     return { tool: r.cmd, diags };
   } catch (e) { return { tool: '', diags: [] }; }
 });
+ipcMain.handle('ide-detect-compilers', () => ok(() => detectCompilers(cfg)));
+ipcMain.handle('ide-run-code', (_, payload) => ok(() => runCode({ ...(payload && typeof payload === 'object' ? payload : {}), cfg })));
+ipcMain.handle('ide-get-problem', (_, id) => ok(() => {
+  const d = safeDir(id), m = readMeta(d), item = itemOf(d, '', m.parentId || '');
+  if (!item) throw new Error('Problem not found');
+  const files = {};
+  for (const ext of WRITE_SOL_EXTENSIONS) {
+    const f = path.join(d, 'solution.' + ext);
+    if (fs.existsSync(f)) files[ext] = fs.readFileSync(f, 'utf8');
+    else if (ext === 'cpp' || ext === 'c' || ext === 'py') files[ext] = null;
+  }
+  return { item, files };
+}));
+async function callAiText(prompt, systemInstruction = 'You are an expert competitive programming assistant.') {
+  const key = getKey();
+  if (!key) throw new Error('NO_KEY');
+  const isOpenAi = cfg.provider === 'openai-compatible';
+  const selected = String(cfg.model || '').replace(/^models\//, '');
+  if (!selected) throw new Error('MODEL_REQUIRED');
+  return withAIRetry(() => enqueueAI(async () => {
+    const requestUrl = isOpenAi ? openAiEndpoint('chat/completions') : `${GBASE}/v1beta/models/${encodeURIComponent(selected)}:generateContent`;
+    const body = isOpenAi
+      ? { model: selected, messages: [{ role: 'system', content: systemInstruction }, { role: 'user', content: String(prompt || '') }], temperature: 0.25 }
+      : { contents: [{ role: 'user', parts: [{ text: String(prompt || '') }] }], systemInstruction: { parts: [{ text: systemInstruction }] }, generationConfig: { temperature: 0.25 } };
+    const headers = { 'Content-Type': 'application/json' };
+    if (isOpenAi) headers.Authorization = `Bearer ${key}`;
+    else headers['x-goog-api-key'] = key;
+    const r = await fetch(requestUrl, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(AI_TIMEOUT) });
+    const raw = await r.json().catch(() => ({})), j = raw && typeof raw === 'object' ? raw : {};
+    if (!r.ok) throw providerError(r.status, j, r.headers);
+    if (isOpenAi) return String((((j.choices || [])[0] || {}).message || {}).content || '').trim();
+    const parts = ((((j.candidates || [])[0] || {}).content || {}).parts) || [];
+    return parts.map(p => p.text || '').join('').trim();
+  }, 'high'));
+}
+ipcMain.handle('ide-ai-assist', (_, payload) => ok(async () => {
+  const req = payload && typeof payload === 'object' ? payload : {};
+  let problemContext = req.problemContext && typeof req.problemContext === 'object' ? { ...req.problemContext } : {};
+  if (req.linkedProblemId && !problemContext.title) {
+    try { const m = readMeta(safeDir(req.linkedProblemId)); problemContext = { title: m.title || path.basename(safeDir(req.linkedProblemId)), site: m.site || '' }; } catch (e) {}
+  }
+  const prompt = buildAiAssistPrompt({ action: req.action, lang: req.lang, code: req.code, diagnostics: req.diagnostics, problemContext });
+  const text = await callAiText(prompt);
+  return { text };
+}));
 // ---------- Study timer. Stored per problem in meta.json, ready for analytics:
 //   study: { startedAt, totalMs, running, remindMin, sessions: [{ start, end }] }   (ms timestamps; totalMs = sum of sessions)
 // While running, the open session's `end` is a heartbeat refreshed every minute, so a crash loses at most a minute.
@@ -1303,7 +1499,7 @@ function studyBeat() {
 }
 ipcMain.handle('h-study', (_, id, action, val) => ok(() => {
   const d = safeDir(id), s = readMeta(d).study, live = !!s && !!studyId && s.startedAt === studyId;
-  if (action === 'toggle') { if (live) stopStudy(); else startStudy(d); }
+  if (action === 'toggle') { if (live) stopStudy(); else startStudy(d); scheduleProgressSync(); }
   else if (action === 'remind') {
     const n = Math.max(0, Math.min(1440, Math.round(Number(val)) || 0)), c = s || { startedAt: 0, totalMs: 0, running: false, sessions: [] };
     c.remindMin = n; writeMeta(d, { study: c }); cfg.studyRemindMin = n; saveCfg(); if (live) studyK = remindIdx(studyBase + Date.now() - studyStart, c);
@@ -1313,7 +1509,7 @@ ipcMain.handle('h-study', (_, id, action, val) => ok(() => {
 // ---------- Lecture video: an uploaded file is copied into the problem folder as lecture.<ext>; a link is stored as-is
 const dropVideoFile = (d, v) => { if (v && !/^https?:\/\//i.test(v)) fs.rmSync(path.join(d, path.basename(v)), { force: true }); };
 ipcMain.handle('h-pick-video', (_, id) => ok(async () => {
-  const d = safeDir(id), r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'Video', extensions: ['mp4', 'webm', 'm4v', 'mov', 'ogv'] }] });
+  const d = safeDir(id), r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'Video', extensions: ['mp4', 'webm', 'm4v', 'mov', 'ogv', 'mkv'] }] });
   if (r.canceled || !r.filePaths[0]) return { canceled: true };
   const name = 'lecture' + path.extname(r.filePaths[0]).toLowerCase(); dropVideoFile(d, readMeta(d).video);
   await fs.promises.copyFile(r.filePaths[0], path.join(d, name)); writeMeta(d, { video: name }); return { name };
@@ -1324,16 +1520,28 @@ ipcMain.handle('h-video-link', (_, id, url) => ok(() => {
   const d = safeDir(id); dropVideoFile(d, readMeta(d).video); writeMeta(d, { video: u.href }); return true;
 }));
 ipcMain.handle('h-video-clear', (_, id) => ok(() => { const d = safeDir(id); dropVideoFile(d, readMeta(d).video); writeMeta(d, { video: '' }); return true; }));
-// ---------- QuickAlgo Snippets: import / export as a JSON file
-ipcMain.handle('snip-export', (_, json) => ok(async () => {
-  const r = await dialog.showSaveDialog(win, { defaultPath: 'quickalgo-snippets.json', filters: [{ name: 'JSON', extensions: ['json'] }] });
+// ---------- QuickAlgo Snippets: import / export (JSON, Markdown, Text, code)
+ipcMain.handle('snip-export', (_, content, format = 'json') => ok(async () => {
+  const fmt = ['json', 'md', 'txt'].includes(String(format || '').toLowerCase()) ? String(format).toLowerCase() : 'json';
+  const filters = fmt === 'md'
+    ? [{ name: 'Markdown', extensions: ['md'] }, { name: 'JSON', extensions: ['json'] }, { name: 'Text', extensions: ['txt'] }]
+    : fmt === 'txt'
+      ? [{ name: 'Text', extensions: ['txt'] }, { name: 'Markdown', extensions: ['md'] }, { name: 'JSON', extensions: ['json'] }]
+      : [{ name: 'JSON', extensions: ['json'] }, { name: 'Markdown', extensions: ['md'] }, { name: 'Text', extensions: ['txt'] }];
+  const r = await dialog.showSaveDialog(win, { defaultPath: `quickalgo-snippets.${fmt}`, filters });
   if (r.canceled || !r.filePath) return { canceled: true };
-  fs.writeFileSync(r.filePath, String(json)); return { ok: true };
+  fs.writeFileSync(r.filePath, String(content), 'utf8'); return { ok: true };
 }));
 ipcMain.handle('snip-import', () => ok(async () => {
-  const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] });
+  const r = await dialog.showOpenDialog(win, { properties: ['openFile'],
+    filters: [
+      { name: 'Snippets & Code', extensions: ['json', 'txt', 'md', 'cpp', 'cc', 'cxx', 'c', 'h', 'hpp', 'py', 'java', 'js', 'ts', 'kt', 'rs', 'go', 'cs'] },
+      { name: 'JSON', extensions: ['json'] },
+      { name: 'Text / Markdown', extensions: ['txt', 'md'] }
+    ] });
   if (r.canceled || !r.filePaths[0]) return { canceled: true };
-  return { text: fs.readFileSync(r.filePaths[0], 'utf8').slice(0, 5e6) };
+  const f = r.filePaths[0];
+  return { text: fs.readFileSync(f, 'utf8').slice(0, 5e6), name: path.basename(f), ext: path.extname(f).slice(1).toLowerCase() };
 }));
 // ---------- QuickAlgo: global launcher (Alt+S by default), shown over any app
 const QA_W = 680, QA_H0 = 120; let qaWin = null;
@@ -1365,6 +1573,167 @@ ipcMain.handle('qa-copy', (e, p) => {
   if (!isQuick(e) || !p || typeof p.text !== 'string') return false;
   clipboard.writeText(p.text); hideQuick(); showNotify('QuickAlgo', String(p.msg || '').slice(0, 200)); return true;
 });
+// ---------- Quick Verdict Drawer: on-demand BrowserWindow, destroyed cleanly on close/blur (zero idle RAM)
+const QV_DRAWER_W = 344, QV_W = 740;
+let qvWin = null, qvFocusTimer = null;
+const isVerdictDrawer = e => !!qvWin && !qvWin.isDestroyed() && e.sender === qvWin.webContents;
+function closeVerdictDrawer() {
+  clearTimeout(qvFocusTimer); qvFocusTimer = null;
+  const w = qvWin;
+  qvWin = null;
+  if (!w || w.isDestroyed()) return;
+  try { w.removeAllListeners('blur'); } catch (e) {}
+  try { w.destroy(); } catch (e) {}
+}
+function toggleVerdictDrawer() {
+  if (TEST) return;
+  if (qvWin && !qvWin.isDestroyed()) return closeVerdictDrawer();
+  try {
+    const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+    const width = Math.min(QV_DRAWER_W, wa.width);
+    const n = qvWin = new BrowserWindow({
+      x: wa.x,
+      y: wa.y,
+      width,
+      height: wa.height,
+      frame: false,
+      transparent: true,
+      backgroundColor: '#00000000',
+      hasShadow: false,
+      resizable: false,
+      movable: false,
+      minimizable: false,
+      maximizable: false,
+      fullscreenable: false,
+      skipTaskbar: true,
+      alwaysOnTop: true,
+      show: false,
+      webPreferences: {
+        preload: path.join(__dirname, 'verdict-preload.js'),
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        devTools: false,
+        spellcheck: false
+      }
+    });
+    n.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    n.setAlwaysOnTop(true, 'screen-saver');
+    n.on('closed', () => {
+      clearTimeout(qvFocusTimer); qvFocusTimer = null;
+      try { n.removeAllListeners(); } catch (e) {}
+      if (qvWin === n) qvWin = null;
+    });
+    n.once('ready-to-show', () => {
+      if (qvWin !== n || n.isDestroyed()) return;
+      n.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+      n.setAlwaysOnTop(true, 'screen-saver');
+      if (typeof app.focus === 'function') { try { app.focus({ steal: true }); } catch (e) {} }
+      n.show();
+      n.moveTop();
+      n.focus();
+      try { n.webContents.send('qv-open'); } catch (e) {}
+      clearTimeout(qvFocusTimer);
+      qvFocusTimer = setTimeout(() => {
+        if (qvWin === n && !n.isDestroyed()) {
+          n.moveTop();
+          n.focus();
+          n.on('blur', closeVerdictDrawer);
+        }
+      }, 280);
+    });
+    n.loadFile(path.join(__dirname, 'renderer/verdict-drawer.html'), {
+      query: { theme: cfg.theme || 'light', lang: lang || 'vi' }
+    });
+  } catch (e) {
+    closeVerdictDrawer();
+    console.error('Could not open Quick Verdict Drawer:', e);
+  }
+}
+ipcMain.handle('qv-list', () => ok(() => ({
+  theme: cfg.theme,
+  lang,
+  items: filterPendingScreenshotProblems(scan().items)
+})));
+ipcMain.handle('qv-rename', (_, id, name) => ok(() => {
+  const trimmed = String(name || '').trim();
+  if (!trimmed) throw new Error('Invalid name');
+  const d = safeDir(id);
+  const parentDir = path.dirname(d);
+  const targetBase = sanitize(trimmed);
+  const nd = path.basename(d) === targetBase ? d : uniqueDir(parentDir, targetBase);
+  if (nd !== d) {
+    fs.renameSync(d, nd);
+    if (activeDir === d) activeDir = nd;
+    if (lastDir === d) lastDir = nd;
+  }
+  writeMeta(nd, { title: trimmed });
+  syncProgressFile();
+  send('history-changed');
+  const imgs = imageNames(nd);
+  const thumbUrl = imgs[0] ? pathToFileURL(path.join(nd, imgs[0])).href + '?t=' + Date.now() : '';
+  return {
+    ok: true,
+    oldId: String(id),
+    id: path.relative(cfg.root, nd).split(path.sep).join('/'),
+    name: trimmed,
+    thumbUrl
+  };
+}));
+ipcMain.handle('qv-submit', (_, payload) => ok(() => {
+  const req = payload && typeof payload === 'object' ? payload : {};
+  const id = String(req.id || '');
+  const d = safeDir(id);
+  const meta = readMeta(d);
+  let st;
+  try { st = fs.statSync(d); } catch (e) { throw new Error('Problem not found'); }
+  const createdAt = Number(meta.createdAt) || st.birthtimeMs || st.mtimeMs || Date.now();
+  const sub = buildVerdictSubmission({
+    createdAt,
+    submittedAt: Number(req.submittedAt) || Date.now(),
+    verdict: req.verdict,
+    complexity: req.complexity,
+    code: req.code,
+    lang: req.lang,
+    existingMeta: meta
+  });
+  if (sub.writeCode) {
+    fs.writeFileSync(path.join(d, 'solution.' + sub.ext), sub.code);
+  }
+  if (sub.verdict === 'AC' && studyId && (meta.study || {}).startedAt === studyId) {
+    stopStudy(true);
+  }
+  writeMeta(d, sub.metaPatch);
+  send('history-changed');
+  scheduleProgressSync();
+  return {
+    ok: true,
+    id,
+    verdict: sub.verdict,
+    timeToAcMs: sub.timeToAcMs,
+    complexity: sub.complexity,
+    ext: sub.ext,
+    savedCode: sub.writeCode
+  };
+}));
+ipcMain.on('qv-flyout', (e, open) => {
+  if (!isVerdictDrawer(e) || !qvWin || qvWin.isDestroyed()) return;
+  try {
+    const b = qvWin.getBounds();
+    const wa = screen.getDisplayMatching(b).workArea;
+    const width = Math.min(open ? QV_W : QV_DRAWER_W, wa.width);
+    if (b.width !== width) qvWin.setBounds({ x: wa.x, y: wa.y, width, height: wa.height });
+  } catch (err) {}
+});
+ipcMain.on('qv-close', e => { if (isVerdictDrawer(e)) closeVerdictDrawer(); });
+ipcMain.on('qv-hover', () => {});
+ipcMain.on('qv-open-item', (e, id) => {
+  if (!isVerdictDrawer(e)) return;
+  closeVerdictDrawer();
+  openFromTray();
+  send('goto', 'history');
+  if (id) send('history-new', String(id), '');
+});
 let networkTimer, lastNetworkState = null;
 function pollNetworkStatus() {
   const online = net.isOnline();
@@ -1372,11 +1741,11 @@ function pollNetworkStatus() {
 }
 app.whenReady().then(() => {
   if (TEST) app.commandLine.appendSwitch('no-sandbox');
-  loadCfg(); if (!TEST) applyStartOnLogin(); watchRoot(); if (!TEST && !SKIP_CF_BACKFILL) setImmediate(backfillCodeforcesMetadata);
+  loadCfg(); if (!TEST) applyStartOnLogin(); watchRoot(); scheduleProgressSync(); if (!TEST && !SKIP_CF_BACKFILL) setImmediate(backfillCodeforcesMetadata);
   pollNetworkStatus(); networkTimer = setInterval(pollNetworkStatus, 3000);
   create();
   if (!TEST) { registerHotkey(); try { buildTray(); } catch (e) {} }
   if (process.env.ALGO_TEST_CAPTURE) setTimeout(() => saveCapture(fs.readFileSync(process.env.ALGO_TEST_CAPTURE)), 1500);
 });
-app.on('will-quit', () => { stopStudy(true); clearInterval(networkTimer); try { globalShortcut.unregisterAll(); } catch (e) {} });
+app.on('will-quit', () => { closeVerdictDrawer(); stopStudy(true); try { syncProgressFile(); } catch (e) {} clearInterval(networkTimer); try { globalShortcut.unregisterAll(); } catch (e) {} });
 app.on('window-all-closed', () => { if (quitting || TEST) app.quit(); });

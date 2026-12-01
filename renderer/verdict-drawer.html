@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self' file: blob: data:; script-src 'self'; connect-src 'self'">
+<title>Quick Verdict Drawer</title>
+<script src="theme-init.js"></script>
+<link rel="stylesheet" href="verdict-drawer.css">
+</head>
+<body>
+<div class="qv-stage" id="qvStage">
+  <aside class="qv-drawer" id="qvDrawer" role="region" aria-label="Quick Verdict Drawer">
+    <header class="qv-head">
+      <div class="qv-head-l">
+        <span class="qv-dot" aria-hidden="true"></span>
+        <div class="qv-head-text">
+          <h1 id="qvTitle">Quick Verdict</h1>
+          <p id="qvSub" class="qv-sub"></p>
+        </div>
+      </div>
+      <div class="qv-head-r">
+        <button type="button" class="qv-ico-btn" id="qvRefresh" aria-label="Refresh" title="Refresh">↻</button>
+        <button type="button" class="qv-ico-btn" id="qvClose" aria-label="Close" title="Close">✕</button>
+      </div>
+    </header>
+    <div class="qv-list" id="qvList" role="list"></div>
+  </aside>
+
+  <section class="qv-flyout" id="qvFlyout" role="dialog" aria-label="Quick Solution Code" hidden>
+    <div class="qv-fly-head">
+      <span class="qv-fly-verdict" id="qvFlyVerdict">AC</span>
+      <div class="qv-fly-meta">
+        <b id="qvFlyName"></b>
+        <span id="qvFlyTta"></span>
+      </div>
+      <button type="button" class="qv-lang-btn" id="qvLangBtn" aria-label="Switch language">C++</button>
+      <button type="button" class="qv-ico-btn" id="qvFlyClose" aria-label="Cancel">✕</button>
+    </div>
+    <textarea id="qvCode" class="qv-code" spellcheck="false" autocomplete="off" rows="7"></textarea>
+    <div class="qv-fly-foot" id="qvFlyHint"></div>
+  </section>
+</div>
+<script src="i18n.js"></script>
+<script src="verdict-drawer.js"></script>
+</body>
+</html>

@@ -2,29 +2,28 @@
 
 ## Overview
 
-Algooly is an Electron desktop app for browsing a built-in competitive-programming library and keeping a local history of problems, screenshots, and solutions. History is stored in ordinary folders, while optional Gemini or OpenAI-compatible provider features can label captured problems. [Read the Vietnamese README](README.vi.md).
+Algooly is an Electron desktop (and local Node web) app pairing a lightweight competitive-programming IDE with local problem history, screenshots, and solution management. History is stored in ordinary folders, while optional Gemini or OpenAI-compatible provider features can label captured problems or assist with debugging. [Read the Vietnamese README](README.vi.md).
 
 ## Key features
 
-- Build your own algorithm library (C++ and Python examples) or import a library package (.zip). The app starts with an empty library.
-- Capture full screens or selected regions into a local problem history; add solution files, images, links, and verdicts.
-- Organize history in folders, mark problems solved or starred, and share selected folders/problems as ZIP archives.
-- Optionally use Gemini or an OpenAI-compatible provider to identify problem details, and estimate difficulty. No AI model is selected by default: pick one yourself in Settings (the `!` button next to the selector explains plan and rate-limit caveats).
+- **Minimal Competitive Programming IDE (`</>`):** Offline `CodeMirror 5` editor (`vendor/codemirror/`) supporting **C++17** (`g++ -std=c++17 -O2 -Wall`), **C17** (`gcc -std=c17 -O2 -Wall`), and **Python** (`python3`/`python`), auto-closing brackets, code folding, multi-tab editing, CP autocomplete (`Ctrl+Space`), Light/Dark theme sync (with quick header toggle), font/tab size controls, clickable compiler diagnostics, an I/O runner (`F9`) with millisecond timing, copy buttons, and TLE kill protection, and a multi-testcase batch runner (`AC`/`WA`/`TLE`/`RE`/`CE`).
+- **Auto-Save & Custom Save Paths:** `Ctrl+S` saves directly to the linked Coding History problem folder (`solution.cpp`/`solution.c`/`solution.py`) or chosen custom file path. Use **Save As…** (`Ctrl+Shift+S` or click the status bar destination) to link a problem folder or pick any custom save path (`algooly-data/workspace` in web mode, native save dialog in Electron). New screen captures automatically open a linked IDE tab with an inline side-by-side Problem Statement viewer (`problem.png`).
+- **AI Debug & Problem Labeling:** Use **Debug Error** from the IDE toolbar via your configured Gemini or OpenAI-compatible provider, plus optional auto-naming and difficulty estimation for captured problems (no AI model is selected by default; configure in Settings).
+- **Coding History & Dedicated Saved View:** Capture screens or regions into local problem folders (`meta.json`, images, solutions, verdicts) with chronological/folder organization, while all starred problems (`star: true`) are routed cleanly into the dedicated **Saved** section for quick review and one-click opening in the IDE.
 - Switch the interface between English, Vietnamese, and Russian.
-- **QuickAlgo:** press `Alt + S` from any app to open a floating search bar, find an algorithm by name or category (fuzzy), and press `Enter` to copy its code. Rebind it in Settings → Shortcuts.
+- **QuickAlgo (`Alt + S`):** Floating shortcut search bar in Electron desktop mode (rebindable in Settings → Shortcuts).
 
 ## How it works
 
-The Electron main process handles capture, filesystem history, ZIP archives, optional network requests, and operating-system integration. The renderer displays the library and history; preload scripts expose a limited set of IPC operations instead of Node.js integration.
+The Electron main process (and `server.js` in web mode) handles capture, filesystem history, custom IDE file saves, ZIP archives, local compilation/execution (`code-runner.js` via `child_process` with `shell: false` and TLE process-tree termination), optional network requests, and operating-system integration. The renderer displays the IDE, saved problems, and history; preload scripts expose a limited set of allow-listed IPC operations with `contextIsolation: true`.
 
 Source layout:
 
-- `main.js`, `preload.js`, `notify-preload.js`, `region-preload.js`: Electron process and preload bridges.
-- `renderer/`: interface, styles, translations, and capture/notification windows.
-- `data/library.json`: the default library; it ships empty.
-- `vendor/`: bundled rendering libraries and fonts.
+- `main.js`, `preload.js`, `code-runner.js`, `server.js`, `notify-preload.js`, `region-preload.js`: Electron/web backend processes, compiler runner, and preload bridges.
+- `renderer/`: interface (`ide.js`, `saved.js`, `history.js`, `progress.js`, `snippets.js`, `app.js`), styles, translations, and capture/notification windows.
+- `vendor/`: bundled offline rendering libraries (`codemirror/`, `katex/`, `hljs/`, `marked.min.js`, `d3.min.js`) and fonts.
 
-History defaults to `Algooly History` in the user's Documents folder. An existing `AlgoWiki History` folder is reused when the new folder does not exist. You can choose a different history root in settings. Electron settings, including the selected AI provider, API key, model, base URL (for OpenAI-compatible providers), and history root, are saved in `config.json` under Electron's `userData` directory; renderer preferences use browser `localStorage`. On Windows, an existing `%APPDATA%\algowiki` user-data directory is retained for compatibility.
+History defaults to `Algooly History` in the user's Documents folder (or `algooly-data/history` in web mode; standalone workspace files default to `algooly-data/workspace`). An existing `AlgoWiki History` folder is reused when the new folder does not exist. You can choose a different history root and custom `gcc` / `g++` / `python` paths in Settings. Electron/server settings, including the selected AI provider, API key, model, base URL (for OpenAI-compatible providers), compiler paths, and history root, are saved in `config.json` under Electron's `userData` directory; renderer preferences and IDE tabs use browser `localStorage`. On Windows, an existing `%APPDATA%\algowiki` user-data directory is retained for compatibility.
 
 A problem is represented by a folder such as:
 
@@ -39,11 +38,11 @@ A problem is represented by a folder such as:
 
 `meta.json` is created and updated by the app. Depending on the problem and actions taken, it can contain `createdAt`, `source` (`capture` or `manual`), `aiAnalyzed`, `pending`, `site`, `title`, `url`, `urlSource` (`screenshot`, `codeforces`, `search` or `manual`), `rating`, `ratingStatus`, `ratingEstimate`, `ratingEstimateStatus`, `solved`, `solvedAt`, `verdicts`, `star`, `parentId`, and image rotation data (`imgRot`). Empty values are omitted, and any other key found in an older file is removed automatically. These are observed fields, not a versioned external schema. Group folders use `.algooly-group.json`; the legacy `.algowiki-group.json` name is also recognized.
 
-Screen capture starts from a user action such as a configured shortcut or tray command. The resulting image is saved under the local history root. If automatic naming is enabled and a provider key is configured, the app may send the captured image and a prompt to the selected provider; see [Privacy and safety](#privacy-and-safety).
+Screen capture starts from a user action such as a configured shortcut or tray command. The resulting image is saved under the local history root and automatically opens a linked IDE tab with the inline Problem Statement viewer. If automatic naming is enabled and a provider key is configured, the app may send the captured image and a prompt to the selected provider; see [Privacy and safety](#privacy-and-safety).
 
-In Coding History, right-click a selected folder or problem and choose **Export to Zip** to share it; multiple selected entries are included. Folders and problems share the same grid, new entries appear first, and cards can be reordered by dragging; drag an entry onto a folder to move it inside. ZIP export includes the history files and an `algooly-backup.json` summary. Import drops entries with unsafe path components, strips a recognized wrapper folder, ignores invalid problem metadata, removes the `pending` flag from imported metadata, and creates a distinct folder name when a problem folder already exists. This is path sanitization, not a guarantee that every archive is harmless; review backups before importing.
+In Coding History, problems are organized purely chronologically and by folder (toggle the star icon on any problem card or drawer to send it to the dedicated **Saved** section). Right-click a selected folder or problem and choose **Export to Zip** to share it; multiple selected entries are included. Folders and problems share the same grid, new entries appear first, and cards can be reordered by dragging; drag an entry onto a folder to move it inside. ZIP export includes the history files and an `algooly-backup.json` summary. Import drops entries with unsafe path components, strips a recognized wrapper folder, ignores invalid problem metadata, removes the `pending` flag from imported metadata, and creates a distinct folder name when a problem folder already exists. This is path sanitization, not a guarantee that every archive is harmless; review backups before importing.
 
-History **Import ZIP**, **Import folder**, and full-history export are under **Settings > General > Coding History backup**. Folder import accepts a problem or group/history folder and copies it into the configured history root without replacing existing entries. The Library has its own ZIP import/export controls in Settings > General. Default ZIP filenames use `DDMMYYYY__(HH_mm).zip` (for example, `21112026__(17_25).zip`).
+History **Import ZIP**, **Import folder**, full-history export, and **Compilers & IDE** custom binary path configuration are under **Settings > Coding History & IDE**. Folder import accepts a problem or group/history folder and copies it into the configured history root without replacing existing entries. Default ZIP filenames use `DDMMYYYY__(HH_mm).zip` (for example, `21112026__(17_25).zip`).
 
 ## Requirements, install, and run
 

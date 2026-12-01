@@ -1,23 +1,24 @@
 {
   "name": "algooly",
   "version": "1.0.1",
-  "description": "",
-  "main": "main.js",
-  "author": "",
+  "description": "Algooly - Thư viện thuật toán cho Competitive Programming",
+  "main": "server.js",
+  "author": "Nghia Nguyen",
   "license": "MIT",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "build": "node -e \"const fs=require('fs');['server.js','code-runner.js','ai-response.js','oj-detection.js','progress-log.js','verdict-drawer-core.js','verdict-preload.js','data/library.json','vendor/codemirror/lib/codemirror.js','renderer/index.html','renderer/web-api.js','renderer/app.js','renderer/ide.js','renderer/saved.js','renderer/history.js','renderer/progress.js','renderer/syntax.js','renderer/snippets.js','renderer/quickalgo.js','renderer/verdict-drawer.html','renderer/verdict-drawer.css','renderer/verdict-drawer.js'].forEach(f=>{if(!fs.existsSync(f))throw new Error('Missing '+f)});console.log('Algooly build verified');\"",
+    "lint": "node --check server.js && node --check code-runner.js && node --check ai-response.js && node --check oj-detection.js && node --check progress-log.js && node --check verdict-drawer-core.js && node --check verdict-preload.js && node --check renderer/web-api.js && node --check renderer/app.js && node --check renderer/ide.js && node --check renderer/saved.js && node --check renderer/history.js && node --check renderer/progress.js && node --check renderer/syntax.js && node --check renderer/snippets.js && node --check renderer/quickalgo.js && node --check renderer/verdict-drawer.js && node --check renderer/i18n.js && node --check renderer/theme-init.js"
+  },
   "dependencies": {
     "@highlightjs/cdn-assets": "^11.12.0",
+    "codemirror": "5",
+    "d3": "^7.9.2",
+    "express": "^5.3.0",
     "katex": "^0.16.47",
     "marked": "^12.0.2",
     "yauzl": "^3.4.0",
     "yazl": "^3.3.1"
-  },
-  "allowScripts": {
-    "electron@33.4.11": true
-  },
-  "devDependencies": {
-    "@electron/packager": "^20.3.0",
-    "electron": "^45.4.1",
-    "electron-builder": "^26.18.0"
   }
 }

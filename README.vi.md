@@ -2,29 +2,28 @@
 
 ## Tổng quan
 
-Algooly là ứng dụng desktop Electron để xem thư viện thuật toán lập trình thi đấu và lưu lịch sử bài toán, ảnh chụp màn hình cùng lời giải trên máy. Lịch sử được lưu trong các thư mục thông thường; tính năng AI tùy chọn qua Gemini hoặc API tương thích OpenAI có thể đặt tên bài đã chụp. [Read the English README](README.md).
+Algooly là ứng dụng desktop Electron (và web Node cục bộ) kết hợp IDE lập trình thi đấu gọn nhẹ với quản lý lịch sử bài toán, ảnh chụp màn hình và lời giải trên máy. Lịch sử được lưu trong các thư mục thông thường; tính năng AI tùy chọn qua Gemini hoặc API tương thích OpenAI hỗ trợ đặt tên bài đã chụp và gỡ lỗi code. [Read the English README](README.md).
 
 ## Tính năng chính
 
-- Tự xây dựng thư viện thuật toán (ví dụ C++ và Python) hoặc nhập gói thư viện (.zip). Ứng dụng bắt đầu với thư viện trống.
-- Chụp toàn màn hình hoặc vùng chọn vào lịch sử bài toán cục bộ; thêm tệp lời giải, ảnh, liên kết và verdict.
-- Sắp xếp lịch sử bằng thư mục, đánh dấu bài đã giải hoặc yêu thích, xuất các thư mục/bài đã chọn thành ZIP để chia sẻ.
-- Tùy chọn dùng Gemini hoặc API tương thích OpenAI để nhận diện thông tin bài, và ước lượng độ khó. Ứng dụng không tự chọn model AI: hãy tự chọn trong Cài đặt (nút `!` cạnh ô chọn model giải thích về gói dịch vụ và giới hạn rate limit).
+- **IDE Lập trình thi đấu tối giản (`</>`):** Trình soạn thảo `CodeMirror 5` offline (`vendor/codemirror/`) hỗ trợ **C++17** (`g++ -std=c++17 -O2 -Wall`), **C17** (`gcc -std=c17 -O2 -Wall`) và **Python** (`python3`/`python`), tự đóng ngoặc, gấp code, nhiều tab, gợi ý từ khóa CP (`Ctrl+Space`), đồng bộ theme Sáng/Tối (có nút đổi nhanh trên thanh tiêu đề), chỉnh cỡ chữ/tab, nhảy tới dòng lỗi biên dịch khi bấm, khung chạy I/O (`F9`) đo ms + nút sao chép + ngắt TLE, và chạy hàng loạt Test Case (`AC`/`WA`/`TLE`/`RE`/`CE`).
+- **Tự động lưu & Đường dẫn tùy chọn:** `Ctrl+S` lưu thẳng vào thư mục bài toán Coding History đã liên kết (`solution.cpp`/`solution.c`/`solution.py`) hoặc đường dẫn tùy chỉnh hiện tại. Dùng **Lưu thành…** (`Ctrl+Shift+S` hoặc bấm vào đích lưu trên thanh trạng thái) để chọn thư mục bài toán hoặc đặt đường dẫn lưu riêng (`algooly-data/workspace` ở chế độ web, hộp thoại lưu hệ thống ở Electron). Khi chụp đề mới, ứng dụng tự mở tab IDE liên kết kèm khung xem ảnh đề bài (`problem.png`) song song ngay trong IDE.
+- **Trợ lý AI Gỡ lỗi & Nhận diện đề:** Dùng **Gỡ lỗi** ngay trên thanh công cụ IDE qua Gemini hoặc API tương thích OpenAI, cùng tùy chọn tự nhận diện tên bài và ước lượng độ khó khi chụp ảnh (chưa chọn model mặc định; cấu hình trong Cài đặt).
+- **Coding History & Mục Đã lưu riêng biệt:** Chụp màn hình hoặc vùng chọn vào thư mục lịch sử cục bộ (`meta.json`, ảnh, lời giải, verdict) theo ngày/thư mục; toàn bộ bài gắn sao (`star: true`) được đưa riêng vào mục **Đã lưu** để ôn tập và mở nhanh trong IDE.
 - Chuyển giao diện giữa tiếng Anh, tiếng Việt và tiếng Nga.
-- **QuickAlgo:** nhấn `Alt + S` từ bất kỳ ứng dụng nào để mở thanh tìm kiếm nổi, tìm thuật toán theo tên hoặc chủ đề (tìm gần đúng), nhấn `Enter` để chép code. Đổi phím tắt tại Cài đặt → Phím tắt.
+- **QuickAlgo (`Alt + S`):** Thanh tìm kiếm nổi trong chế độ desktop Electron (đổi phím tắt tại Cài đặt → Phím tắt).
 
 ## Cách hoạt động
 
-Tiến trình chính của Electron xử lý chụp ảnh, lịch sử trên hệ thống tệp, tệp ZIP, yêu cầu mạng tùy chọn và tích hợp hệ điều hành. Renderer hiển thị thư viện và lịch sử; các preload script chỉ cung cấp một tập IPC giới hạn thay vì bật Node.js trong renderer.
+Tiến trình chính của Electron (và `server.js` ở chế độ web) xử lý chụp ảnh, lịch sử trên hệ thống tệp, lưu tệp IDE theo đường dẫn tùy chọn, tệp ZIP, biên dịch/chạy code cục bộ (`code-runner.js` qua `child_process` với `shell: false` và ngắt cây tiến trình khi TLE), yêu cầu mạng tùy chọn và tích hợp hệ điều hành. Renderer hiển thị IDE, mục đã lưu và lịch sử; các preload script chỉ cung cấp tập kênh IPC allowlist với `contextIsolation: true`.
 
 Cấu trúc mã nguồn:
 
-- `main.js`, `preload.js`, `notify-preload.js`, `region-preload.js`: tiến trình Electron và cầu nối preload.
-- `renderer/`: giao diện, kiểu dáng, bản dịch và cửa sổ chụp ảnh/thông báo.
-- `data/library.json`: thư viện mặc định; được phát hành ở trạng thái trống.
-- `vendor/`: thư viện hiển thị và phông chữ được đóng gói.
+- `main.js`, `preload.js`, `code-runner.js`, `server.js`, `notify-preload.js`, `region-preload.js`: tiến trình Electron/web, trình biên dịch/chạy code và cầu nối preload.
+- `renderer/`: giao diện (`ide.js`, `saved.js`, `history.js`, `progress.js`, `snippets.js`, `app.js`), kiểu dáng, bản dịch và cửa sổ chụp ảnh/thông báo.
+- `vendor/`: thư viện hiển thị offline (`codemirror/`, `katex/`, `hljs/`, `marked.min.js`, `d3.min.js`) và phông chữ được đóng gói.
 
-Mặc định, lịch sử nằm trong `Algooly History` ở thư mục Documents của người dùng. Nếu thư mục `AlgoWiki History` cũ đã tồn tại và thư mục mới chưa có, ứng dụng tiếp tục dùng thư mục cũ. Có thể chọn thư mục lịch sử khác trong phần cài đặt. Cài đặt Electron, bao gồm nhà cung cấp AI, khóa API, model, base URL (với nhà cung cấp tương thích OpenAI) và thư mục lịch sử đã chọn, được lưu trong `config.json` thuộc thư mục `userData` của Electron; tùy chọn renderer dùng `localStorage` của trình duyệt. Trên Windows, ứng dụng giữ lại thư mục dữ liệu người dùng `%APPDATA%\algowiki` cũ để tương thích.
+Mặc định, lịch sử nằm trong `Algooly History` ở thư mục Documents của người dùng (hoặc `algooly-data/history` ở chế độ web; tệp workspace độc lập mặc định nằm trong `algooly-data/workspace`). Nếu thư mục `AlgoWiki History` cũ đã tồn tại và thư mục mới chưa có, ứng dụng tiếp tục dùng thư mục cũ. Có thể chọn thư mục lịch sử và đường dẫn trình biên dịch `gcc` / `g++` / `python` tùy chỉnh trong Cài đặt. Cài đặt Electron/server, bao gồm nhà cung cấp AI, khóa API, model, base URL (với nhà cung cấp tương thích OpenAI), đường dẫn compiler và thư mục lịch sử, được lưu trong `config.json` thuộc thư mục `userData` của Electron; tùy chọn renderer và tab IDE dùng `localStorage` của trình duyệt. Trên Windows, ứng dụng giữ lại thư mục dữ liệu người dùng `%APPDATA%\algowiki` cũ để tương thích.
 
 Mỗi bài toán được lưu trong một thư mục, ví dụ:
 
@@ -39,11 +38,11 @@ Mỗi bài toán được lưu trong một thư mục, ví dụ:
 
 Ứng dụng tạo và cập nhật `meta.json`. Tùy theo bài toán và thao tác, tệp có thể chứa `createdAt`, `source` (`capture` hoặc `manual`), `aiAnalyzed`, `pending`, `site`, `title`, `url`, `urlSource` (`screenshot`, `codeforces`, `search` hoặc `manual`), `rating`, `ratingStatus`, `ratingEstimate`, `ratingEstimateStatus`, `solved`, `solvedAt`, `verdicts`, `star`, `parentId` và dữ liệu xoay ảnh (`imgRot`). Giá trị rỗng được bỏ qua, và mọi khóa khác trong tệp cũ sẽ tự động bị xóa. Đây là các trường quan sát được trong mã, không phải lược đồ bên ngoài có phiên bản. Thư mục nhóm dùng `.algooly-group.json`; ứng dụng cũng nhận tên cũ `.algowiki-group.json`.
 
-Chụp màn hình bắt đầu từ thao tác của người dùng, chẳng hạn phím tắt đã cấu hình hoặc lệnh trên khay hệ thống. Ảnh được lưu trong thư mục lịch sử cục bộ. Nếu bật tự động đặt tên và đã cấu hình khóa nhà cung cấp, ứng dụng có thể gửi ảnh chụp cùng câu lệnh đến nhà cung cấp đã chọn; xem [Quyền riêng tư và an toàn](#quyen-rieng-tu-va-an-toan).
+Chụp màn hình bắt đầu từ thao tác của người dùng, chẳng hạn phím tắt đã cấu hình hoặc lệnh trên khay hệ thống. Ảnh được lưu trong thư mục lịch sử cục bộ và tự động mở tab IDE liên kết kèm khung xem đề bài. Nếu bật tự động đặt tên và đã cấu hình khóa nhà cung cấp, ứng dụng có thể gửi ảnh chụp cùng câu lệnh đến nhà cung cấp đã chọn; xem [Quyền riêng tư và an toàn](#quyen-rieng-tu-va-an-toan).
 
-Trong Coding History, nhấp chuột phải vào thư mục/bài đã chọn rồi chọn **Xuất mục đã chọn thành ZIP** để chia sẻ; các mục được chọn cùng được đưa vào tệp. Thư mục và bài dùng chung một lưới, mục mới nhất xuất hiện đầu tiên và có thể kéo thả để sắp xếp; kéo mục vào thư mục để chuyển mục đó vào bên trong. Tệp ZIP lịch sử chứa các tệp và bản tóm tắt `algooly-backup.json`. Khi nhập, ứng dụng bỏ các entry có thành phần đường dẫn không an toàn, bỏ thư mục bao ngoài được nhận diện, bỏ qua metadata bài toán không hợp lệ, xóa cờ `pending` trong metadata được nhập và tạo tên thư mục riêng nếu thư mục bài đã tồn tại. Việc lọc đường dẫn không đảm bảo mọi tệp lưu trữ đều an toàn; hãy kiểm tra bản sao lưu trước khi nhập.
+Trong Coding History, bài toán được sắp xếp thuần theo thời gian và thư mục (nhấn biểu tượng sao trên thẻ bài hoặc ngăn kéo để đưa bài sang mục **Đã lưu**). Nhấp chuột phải vào thư mục/bài đã chọn rồi chọn **Xuất mục đã chọn thành ZIP** để chia sẻ; các mục được chọn cùng được đưa vào tệp. Thư mục và bài dùng chung một lưới, mục mới nhất xuất hiện đầu tiên và có thể kéo thả để sắp xếp; kéo mục vào thư mục để chuyển mục đó vào bên trong. Tệp ZIP lịch sử chứa các tệp và bản tóm tắt `algooly-backup.json`. Khi nhập, ứng dụng bỏ các entry có thành phần đường dẫn không an toàn, bỏ thư mục bao ngoài được nhận diện, bỏ qua metadata bài toán không hợp lệ, xóa cờ `pending` trong metadata được nhập và tạo tên thư mục riêng nếu thư mục bài đã tồn tại. Việc lọc đường dẫn không đảm bảo mọi tệp lưu trữ đều an toàn; hãy kiểm tra bản sao lưu trước khi nhập.
 
-Các nút **Nhập ZIP**, **Nhập thư mục** và xuất toàn bộ Coding History nằm tại **Cài đặt > Chung > Sao lưu Coding History**. Nhập thư mục hỗ trợ thư mục bài hoặc thư mục nhóm/lịch sử; ứng dụng sao chép vào thư mục lịch sử đã chọn và không ghi đè mục hiện có. Thư viện có các nút nhập/xuất ZIP riêng trong Cài đặt > Chung. Tên ZIP mặc định theo định dạng `DDMMYYYY__(HH_mm).zip` (ví dụ `21112026__(17_25).zip`).
+Các nút **Nhập ZIP**, **Nhập thư mục**, xuất toàn bộ Coding History và cấu hình đường dẫn **Trình biên dịch & IDE** nằm tại **Cài đặt > Coding History & IDE**. Nhập thư mục hỗ trợ thư mục bài hoặc thư mục nhóm/lịch sử; ứng dụng sao chép vào thư mục lịch sử đã chọn và không ghi đè mục hiện có. Tên ZIP mặc định theo định dạng `DDMMYYYY__(HH_mm).zip` (ví dụ `21112026__(17_25).zip`).
 
 ## Yêu cầu, cài đặt và chạy
 

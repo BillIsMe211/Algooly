@@ -113,9 +113,6 @@ Object.assign(I18N.ru, { modelsFailed:e=>`Не удалось загрузить
 Object.assign(I18N.vi, { startupSection:'Khởi động', startOnLogin:'Mở Algooly khi đăng nhập máy tính', startOnLoginHint:'Algooly sẽ tự mở khi bạn đăng nhập Windows hoặc macOS. Bạn có thể tắt tùy chọn này bất cứ lúc nào.', startOnLoginUnsupported:'Tự khởi động hiện chỉ được hỗ trợ trên Windows và macOS.', startOnLoginFailed:e=>`Không cập nhật được cài đặt khởi động: ${e}` });
 Object.assign(I18N.en, { startupSection:'Startup', startOnLogin:'Open Algooly when I sign in', startOnLoginHint:'Algooly will open when you sign in to Windows or macOS. You can turn this off at any time.', startOnLoginUnsupported:'Start at login is currently supported only on Windows and macOS.', startOnLoginFailed:e=>`Could not update the startup setting: ${e}` });
 Object.assign(I18N.ru, { startupSection:'Автозапуск', startOnLogin:'Открывать Algooly при входе в систему', startOnLoginHint:'Algooly будет запускаться при входе в Windows или macOS. Эту настройку можно отключить в любое время.', startOnLoginUnsupported:'Автозапуск пока поддерживается только в Windows и macOS.', startOnLoginFailed:e=>`Не удалось изменить настройку автозапуска: ${e}` });
-Object.assign(I18N.vi, { libBackupHint:'Xuất hoặc nhập thư viện bằng tệp ZIP hay thư mục đã giải nén có algooly-library.json.', libImport:'Nhập thư viện (.zip)', libExport:'Xuất thư viện (.zip)', libImportFolder:'Nhập thư mục thư viện…' });
-Object.assign(I18N.en, { libBackupHint:'Export or import the algorithm library as a ZIP file or from an extracted folder containing algooly-library.json.', libImport:'Import library (.zip)', libExport:'Export library (.zip)', libImportFolder:'Import library folder…' });
-Object.assign(I18N.ru, { libBackupHint:'Экспортируйте или импортируйте библиотеку в ZIP-файле или из распакованной папки с algooly-library.json.', libImport:'Импорт библиотеки (.zip)', libExport:'Экспорт библиотеки (.zip)', libImportFolder:'Импортировать папку библиотеки…' });
 Object.assign(I18N.vi, { historyBackupTitle:'Sao lưu Coding History', historyBackupHint:'Xuất mục đã chọn hoặc toàn bộ lịch sử thành ZIP; có thể nhập tệp ZIP hoặc thư mục lịch sử.', importFolder:'Nhập thư mục…', exportSelectionZip:'Xuất mục đã chọn thành ZIP', folderImportDone:n=>`Đã nhập ${n} mục lịch sử` });
 Object.assign(I18N.en, { historyBackupTitle:'Coding History backup', historyBackupHint:'Export selected entries or the full history to ZIP; import a ZIP archive or a history folder.', importFolder:'Import folder…', exportSelectionZip:'Export to Zip', folderImportDone:n=>`Imported ${n} history entries` });
 Object.assign(I18N.ru, { historyBackupTitle:'Резервная копия Coding History', historyBackupHint:'Экспорт выбранных элементов или всей истории в ZIP; импорт ZIP-архива или папки истории.', importFolder:'Импортировать папку…', exportSelectionZip:'Экспортировать выбранное в ZIP', folderImportDone:n=>`Импортировано элементов истории: ${n}` });
@@ -146,12 +143,186 @@ Object.assign(I18N.ru, { linkFind:'Найти ссылку через ИИ', lin
 Object.assign(I18N.vi, { autoLink:'Tự tìm link đề bài bằng AI khi ảnh không có link' });
 Object.assign(I18N.en, { autoLink:'Find missing problem links with AI' });
 Object.assign(I18N.ru, { autoLink:'Искать недостающие ссылки на задачи через ИИ' });
-Object.assign(I18N.vi, { qaPh:'QuickAlgo: Tìm thuật toán…', qaEmpty:'Không tìm thấy thuật toán nào có code.', qaCopied:n=>`Đã chép ${n} vào clipboard!`, kQuickAlgo:'Mở QuickAlgo từ bất kỳ đâu (tìm nhanh và chép code)' });
-Object.assign(I18N.en, { qaPh:'QuickAlgo: Search algorithm...', qaEmpty:'No algorithm with code found.', qaCopied:n=>`Copied ${n} to clipboard!`, kQuickAlgo:'Open QuickAlgo from anywhere (quick search and copy code)' });
-Object.assign(I18N.ru, { qaPh:'QuickAlgo: Поиск алгоритма…', qaEmpty:'Алгоритмов с кодом не найдено.', qaCopied:n=>`${n} скопирован в буфер обмена!`, kQuickAlgo:'Открыть QuickAlgo из любого места (быстрый поиск и копирование кода)' });
+Object.assign(I18N.vi, { qaPh:'QuickAlgo: Tìm snippet…', qaEmpty:'Không tìm thấy snippet nào.', qaCopied:n=>`Đã chép ${n} vào clipboard!`, kQuickAlgo:'Mở QuickAlgo từ bất kỳ đâu (tìm nhanh và chép snippet)' });
+Object.assign(I18N.en, { qaPh:'QuickAlgo: Search snippet...', qaEmpty:'No snippet found.', qaCopied:n=>`Copied ${n} to clipboard!`, kQuickAlgo:'Open QuickAlgo from anywhere (quick search and copy snippet)' });
+Object.assign(I18N.ru, { qaPh:'QuickAlgo: Поиск сниппета…', qaEmpty:'Сниппеты не найдены.', qaCopied:n=>`${n} скопирован в буфер обмена!`, kQuickAlgo:'Открыть QuickAlgo из любого места (быстрый поиск и копирование сниппета)' });
 Object.assign(I18N.vi, { snTitle:'QuickAlgo Snippets', snSearch:'Tìm snippet', snNew:'Snippet mới', snUntitled:'Snippet chưa đặt tên', snCount:n=>`${n} snippet`, snImport:'Nhập', snExport:'Xuất', snName:'Tên', snKeys:'Từ khóa', snKeysPh:'io, fastio, template', snPlain:'Văn bản thuần', snShow:'Hiện trong QuickAlgo', snDup:'Nhân bản', snCopy:' (bản sao)', snCode:'Mã snippet', snEmpty:'Chưa có snippet nào.', snNone:'Không có snippet phù hợp.', snPick:'Chọn một snippet để sửa hoặc tạo snippet mới.', snImported:n=>`Đã nhập ${n} snippet`, snImportBad:'Tệp này không có snippet hợp lệ.', snExported:'Đã xuất snippet', qaSnippet:'Snippet', chkOk:'Không có lỗi cú pháp', chkError:'lỗi', chkErrors:'lỗi', chkLine:'Dòng', chkQuick:'kiểm tra nhanh (cài g++ / Python để kiểm tra đầy đủ)', chkJump:'Chuyển tới dòng lỗi', chkOpenStr:'Chuỗi chưa được đóng', chkOpenComment:'Chú thích /* chưa được đóng', chkStray:c=>`Thừa '${c}'`, chkMismatch:(a,c)=>`'${a}' không khớp với '${c}'`, chkOpen:c=>`'${c}' chưa được đóng`, del:'Xóa', complexityPh:'Thời gian O(n log n), không gian O(n)', videoAdd:'Thêm video bài giảng', videoUpload:'Tải video từ máy…', videoLink:'Dán liên kết video…', videoLinkPrompt:'Liên kết video (YouTube hoặc URL .mp4/.webm)', videoBad:'Liên kết không hợp lệ (cần http/https)', videoCopying:'Đang sao chép video…', videoRemove:'Xóa video', videoOpenExt:'Mở trong trình duyệt', studyStart:'Bắt đầu / tiếp tục bấm giờ', studyPause:'Tạm dừng bấm giờ', studyRemindTip:'Nhắc sau mỗi X phút (0 = tắt)', minShort:'phút' });
 Object.assign(I18N.en, { snTitle:'QuickAlgo Snippets', snSearch:'Search snippets', snNew:'New snippet', snUntitled:'Untitled snippet', snCount:n=>`${n} snippet${n === 1 ? '' : 's'}`, snImport:'Import', snExport:'Export', snName:'Name', snKeys:'Keywords', snKeysPh:'io, fastio, template', snPlain:'Plain text', snShow:'Show in QuickAlgo', snDup:'Duplicate', snCopy:' (copy)', snCode:'Snippet code', snEmpty:'No snippets yet.', snNone:'No matching snippets.', snPick:'Select a snippet to edit it, or create a new one.', snImported:n=>`Imported ${n} snippet${n === 1 ? '' : 's'}`, snImportBad:'That file has no valid snippets.', snExported:'Snippets exported', qaSnippet:'Snippet', chkOk:'No syntax errors', chkError:'error', chkErrors:'errors', chkLine:'Line', chkQuick:'quick check (install g++ / Python for full checking)', chkJump:'Jump to the error', chkOpenStr:'Unterminated string', chkOpenComment:'Unterminated /* comment', chkStray:c=>`Unexpected '${c}'`, chkMismatch:(a,c)=>`'${a}' does not match '${c}'`, chkOpen:c=>`'${c}' was never closed`, del:'Delete', complexityPh:'Time O(n log n), space O(n)', videoAdd:'Add lecture video', videoUpload:'Upload from computer…', videoLink:'Paste a video link…', videoLinkPrompt:'Video link (YouTube or a direct .mp4/.webm URL)', videoBad:'Invalid link (http/https only)', videoCopying:'Copying video…', videoRemove:'Remove video', videoOpenExt:'Open in browser', studyStart:'Start / resume timer', studyPause:'Pause timer', studyRemindTip:'Remind every X minutes (0 = off)', minShort:'min' });
 Object.assign(I18N.ru, { snTitle:'QuickAlgo Snippets', snSearch:'Поиск сниппетов', snNew:'Новый сниппет', snUntitled:'Сниппет без названия', snCount:n=>`${n} ${n % 10 === 1 && n % 100 !== 11 ? 'сниппет' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'сниппета' : 'сниппетов'}`, snImport:'Импорт', snExport:'Экспорт', snName:'Название', snKeys:'Ключевые слова', snKeysPh:'io, fastio, template', snPlain:'Обычный текст', snShow:'Показывать в QuickAlgo', snDup:'Дублировать', snCopy:' (копия)', snCode:'Код сниппета', snEmpty:'Сниппетов пока нет.', snNone:'Подходящих сниппетов нет.', snPick:'Выберите сниппет для редактирования или создайте новый.', snImported:n=>`Импортировано сниппетов: ${n}`, snImportBad:'В этом файле нет подходящих сниппетов.', snExported:'Сниппеты экспортированы', qaSnippet:'Сниппет', chkOk:'Синтаксических ошибок нет', chkError:'ошибка', chkErrors:'ошибок', chkLine:'Строка', chkQuick:'быстрая проверка (установите g++ / Python для полной)', chkJump:'Перейти к ошибке', chkOpenStr:'Строка не закрыта', chkOpenComment:'Комментарий /* не закрыт', chkStray:c=>`Лишняя '${c}'`, chkMismatch:(a,c)=>`'${a}' не соответствует '${c}'`, chkOpen:c=>`'${c}' не закрыта`, del:'Удалить', complexityPh:'Время O(n log n), пространство O(n)', videoAdd:'Добавить видеолекцию', videoUpload:'Загрузить с компьютера…', videoLink:'Вставить ссылку на видео…', videoLinkPrompt:'Ссылка на видео (YouTube или прямой URL .mp4/.webm)', videoBad:'Недопустимая ссылка (только http/https)', videoCopying:'Копирование видео…', videoRemove:'Удалить видео', videoOpenExt:'Открыть в браузере', studyStart:'Запустить / продолжить таймер', studyPause:'Пауза таймера', studyRemindTip:'Напоминать каждые X минут (0 = выкл.)', minShort:'мин' });
+Object.assign(I18N.vi, {
+  plTitle:'Progress Log', plSearchPh:'Tìm theo bài, trang, ngôn ngữ, ngày (YYYY-MM-DD)…',
+  plTimeline:'Dòng thời gian', plCalendar:'Lịch', plRefresh:'Đồng bộ lại báo cáo ngày',
+  plSynced:'Đã đồng bộ báo cáo ngày (.md)', plExportMd:'Xuất .md ngày', plExported:'Đã xuất báo cáo ngày (.md)',
+  plSolvedAttempted:'Đã AC / Đã làm', plAcRate:'tỉ lệ AC', plStreaks:'Chuỗi ngày', plDayUnit:' ngày',
+  plBestStreak:n=>`Kỷ lục: ${n} ngày`, plActiveDays:n=>`${n} ngày hoạt động`,
+  plActiveTime:'Thời gian code', plAvgPerDay:d=>`TB ${d}/ngày`, plVerdicts:'Kết quả (Verdicts)',
+  plTopSites:'Nền tảng', plTopLangs:'Ngôn ngữ', plTopTags:'Độ phức tạp / Thẻ',
+  plSolvedRatio:(a,b)=>`${a}/${b} AC`, plAttemptedTag:'Đã thử',
+  plNoDayProblems:'Chưa có bài nào được ghi nhận trong ngày này.',
+  plEmptyTitle:'Chưa có nhật ký hoạt động',
+  plEmptyBody:'Tạo bài tập hoặc bật đồng hồ học tập trong Coding History để tự động tạo báo cáo ngày (YYYY-MM-DD.md).',
+  plMdHint:'Báo cáo ngày tự động lưu theo YYYY-MM-DD.md', plDailyMd:'Xem .md ngày',
+  plTimeToAc:'Time-to-AC', plAvgSolveTime:'TB Time-to-AC', plFastestAc:'AC nhanh nhất',
+  plActivePerAc:'Code / AC', plAvgSolveShort:'TB AC', plDodTitle:'So sánh theo ngày',
+  plVsYesterday:'so với hôm qua', plVsPrevDay:d=>`so với ${d}`,
+  pl7dTitle:'Xu hướng 7 ngày', plVsPrior7d:'so với 7 ngày trước', plNoPrevComp:'Chưa đủ dữ liệu ngày trước để so sánh',
+  plSolveSpeedLabel:'tốc độ AC', pl30dTitle:'TB Time-to-AC (30 ngày qua)',
+  pl30dEmpty:'Chưa có bài AC nào trong 30 ngày qua để vẽ biểu đồ.', pl30dAvgLine:d=>`TB 30 ngày: ${d}`,
+  pl30dTrendHint:'nửa cuối so với nửa đầu'
+});
+Object.assign(I18N.en, {
+  plTitle:'Progress Log', plSearchPh:'Search by problem, site, language, or date (YYYY-MM-DD)…',
+  plTimeline:'Timeline', plCalendar:'Calendar', plRefresh:'Sync daily reports',
+  plSynced:'Synced daily .md reports', plExportMd:'Export daily .md', plExported:'Exported daily .md report',
+  plSolvedAttempted:'Solved / Attempted', plAcRate:'AC rate', plStreaks:'Current Streak', plDayUnit:'d',
+  plBestStreak:n=>`Best: ${n}d`, plActiveDays:n=>`${n} active days`,
+  plActiveTime:'Active Time', plAvgPerDay:d=>`Avg ${d}/day`, plVerdicts:'Verdicts',
+  plTopSites:'Platforms', plTopLangs:'Languages', plTopTags:'Complexity Tags',
+  plSolvedRatio:(a,b)=>`${a}/${b} AC`, plAttemptedTag:'Attempted',
+  plNoDayProblems:'No problems recorded for this day.',
+  plEmptyTitle:'No activity logged yet',
+  plEmptyBody:'Add problems, log verdicts, write solutions, or run the study timer in Coding History to auto-generate daily reports (YYYY-MM-DD.md).',
+  plMdHint:'Auto-synced daily report file (YYYY-MM-DD.md)', plDailyMd:'Daily .md',
+  plTimeToAc:'Time-to-AC', plAvgSolveTime:'Avg Time-to-AC', plFastestAc:'Fastest AC',
+  plActivePerAc:'Active / AC', plAvgSolveShort:'Avg AC', plDodTitle:'Day-over-Day',
+  plVsYesterday:'vs yesterday', plVsPrevDay:d=>`vs ${d}`,
+  pl7dTitle:'7-Day Comparison', plVsPrior7d:'vs prior 7d', plNoPrevComp:'Log another day to unlock day-over-day comparison',
+  plSolveSpeedLabel:'avg solve time', pl30dTitle:'Average Time-to-AC (Last 30 Days)',
+  pl30dEmpty:'No AC solve times recorded in this 30-day window yet.', pl30dAvgLine:d=>`30d avg: ${d}`,
+  pl30dTrendHint:'2nd half vs 1st half'
+});
+Object.assign(I18N.ru, {
+  plTitle:'Журнал прогресса', plSearchPh:'Поиск по задаче, сайту, языку или дате (YYYY-MM-DD)…',
+  plTimeline:'Лента', plCalendar:'Календарь', plRefresh:'Синхронизировать отчёты',
+  plSynced:'Ежедневные отчёты (.md) обновлены', plExportMd:'Экспорт .md дня', plExported:'Дневной отчёт (.md) экспортирован',
+  plSolvedAttempted:'Решено / Попыток', plAcRate:'доля AC', plStreaks:'Текущая серия', plDayUnit:' дн.',
+  plBestStreak:n=>`Рекорд: ${n} дн.`, plActiveDays:n=>`Активных дней: ${n}`,
+  plActiveTime:'Время кодинга', plAvgPerDay:d=>`Ср. ${d}/день`, plVerdicts:'Вердикты',
+  plTopSites:'Платформы', plTopLangs:'Языки', plTopTags:'Сложность / Теги',
+  plSolvedRatio:(a,b)=>`${a}/${b} AC`, plAttemptedTag:'Попытка',
+  plNoDayProblems:'За этот день задач не зафиксировано.',
+  plEmptyTitle:'Активность пока не записана',
+  plEmptyBody:'Создавайте задачи, отмечайте вердикты, пишите решения или запускайте таймер в Coding History — дневные отчёты (YYYY-MM-DD.md) создадутся автоматически.',
+  plMdHint:'Автосинхронизация дневного отчёта (YYYY-MM-DD.md)', plDailyMd:'Отчёт .md',
+  plTimeToAc:'Время до AC', plAvgSolveTime:'Ср. время до AC', plFastestAc:'Быстрейший AC',
+  plActivePerAc:'Время / AC', plAvgSolveShort:'Ср. AC', plDodTitle:'День ко дню',
+  plVsYesterday:'к вчерашнему дню', plVsPrevDay:d=>`к ${d}`,
+  pl7dTitle:'Сравнение за 7 дней', plVsPrior7d:'к прошлым 7 дн.', plNoPrevComp:'Добавьте ещё один день для сравнения динамики',
+  plSolveSpeedLabel:'ср. время AC', pl30dTitle:'Среднее время до AC (30 дней)',
+  pl30dEmpty:'За последние 30 дней пока нет задач со статусом AC.', pl30dAvgLine:d=>`Среднее за 30 дн.: ${d}`,
+  pl30dTrendHint:'2-я половина к 1-й'
+});
+Object.assign(I18N.vi, {
+  kVerdictDrawer:'Mở Quick Verdict Drawer (nhập nhanh verdict & code)',
+  qvTitle:'Quick Verdict', qvSub:n=>`${n} ảnh đề chưa hoàn thành`,
+  qvEmptyTitle:'Đã xử lý hết', qvEmptyBody:'Không còn ảnh đề nào chưa có verdict hoặc lời giải.',
+  qvCxPh:'O(...)', qvCodePh:'// Dán code (Enter: lưu vào Coding History, Shift+Enter: xuống dòng)',
+  qvFlyHint:'Enter ↵ Lưu · Shift+Enter ↵ Xuống dòng · Esc Hủy',
+  qvSaving:'Đang lưu…', qvRefresh:'Làm mới'
+});
+Object.assign(I18N.en, {
+  kVerdictDrawer:'Open Quick Verdict Drawer (quick verdict & code overlay)',
+  qvTitle:'Quick Verdict', qvSub:n=>`${n} pending screenshot${n === 1 ? '' : 's'}`,
+  qvEmptyTitle:'All caught up', qvEmptyBody:'No uncompleted problem screenshots without a verdict or solution.',
+  qvCxPh:'O(...)', qvCodePh:'// Paste code (Enter: save to Coding History, Shift+Enter: newline)',
+  qvFlyHint:'Enter ↵ Save · Shift+Enter ↵ Newline · Esc Cancel',
+  qvSaving:'Saving…', qvRefresh:'Refresh'
+});
+Object.assign(I18N.ru, {
+  kVerdictDrawer:'Открыть Quick Verdict Drawer (быстрый вердикт и код)',
+  qvTitle:'Quick Verdict', qvSub:n=>`Незавершённых снимков: ${n}`,
+  qvEmptyTitle:'Всё разобрано', qvEmptyBody:'Нет снимков задач без вердикта или решения.',
+  qvCxPh:'O(...)', qvCodePh:'// Вставьте код (Enter: сохранить в Coding History, Shift+Enter: новая строка)',
+  qvFlyHint:'Enter ↵ Сохранить · Shift+Enter ↵ Новая строка · Esc Отмена',
+  qvSaving:'Сохранение…', qvRefresh:'Обновить'
+});
+Object.assign(I18N.vi, {
+  ideTitle:'Code IDE', ideNav:'IDE', kViewLib:'Mở Code IDE', kNew:'Tạo mục mới (bài mới / snippet)',
+  ideNewTab:'Tab mới', ideRun:'Chạy', ideRunTests:'Chạy test', ideRunning:'Đang chạy…',
+  ideTimeout:'Giới hạn', ideFontSize:'Cỡ chữ', ideTabSize:'Tab',
+  ideLangCpp:'C++17', ideLangC:'C17', ideLangPy:'Python',
+  ideStmtBtn:'Đề bài', ideStmtTitle:'Đề bài liên kết', ideStmtEmpty:'Chưa có ảnh đề bài.',
+  ideSave:'Lưu', ideSaveAs:'Đổi đường dẫn…', ideSaveDlgTitle:'Lưu tệp lời giải',
+  ideSaveDlgSub:'Lưu trực tiếp vào thư mục bài tập hoặc chọn đường dẫn tùy chỉnh.',
+  ideCurrentFile:'Tệp hiện tại', ideFolderSection:'THƯ MỤC BÀI TẬP', ideCustomPathSection:'ĐƯỜNG DẪN TÙY CHỈNH',
+  ideCustomPathPh:'VD: contest/A.cpp hoặc bấm Duyệt…', ideBrowse:'Duyệt…',
+  ideSaveToFolder:'Lưu vào thư mục', ideSaveToPath:'Lưu theo đường dẫn',
+  ideNoFoldersYet:'Chưa có thư mục bài tập nào', ideNoFoldersHint:'Tạo thư mục để sắp xếp lời giải gọn gàng.',
+  idePickFooterHint:'Chọn một thư mục hoặc nhập đường dẫn để lưu.',
+  ideSavedToHist:'Đã lưu vào thư mục bài tập', ideSavedToPath:p=>`Đã lưu: ${p}`, ideNotSavedYet:'Chưa lưu vào thư mục',
+  ideOpenInIde:'Mở trong IDE', ideAiDebug:'Gỡ lỗi', ideAiTitle:'Gỡ lỗi với AI',
+  ideAiApply:'Áp dụng code', ideAiApplied:'Đã chèn code AI vào trình soạn thảo', ideAiLoading:'AI đang phân tích lỗi…',
+  ideIoTab:'I/O', ideTestsTab:'Test Cases', ideStdin:'Input', ideStdout:'Output', ideStderr:'Compiler',
+  ideNoOutTitle:'Chưa có kết quả', ideNoOutSub:'Nhấn F9 để chạy chương trình', ideStderrReady:'Sẵn sàng biên dịch', ideStderrSub:'Thông báo lỗi sẽ hiển thị tại đây',
+  ideDiagnostics:'Chẩn đoán', ideNoDiags:'Không có lỗi.', ideAddCase:'Thêm test', ideDupCase:'Nhân bản', ideDelCase:'Xóa',
+  ideExpected:'Expected Output', ideActual:'Actual Output', ideInput:'Input', ideCaseLabel:'Test',
+  ideNoCompiler:c=>`Không tìm thấy trình biên dịch (${c}). Mở Cài đặt để cấu hình đường dẫn.`, ideOpenSettings:'Cài đặt trình biên dịch',
+  ideCompilerSection:'Trình biên dịch & IDE (C / C++ / Python)', ideCPath:'Đường dẫn C (gcc)', ideCppPath:'Đường dẫn C++ (g++)', idePyPath:'Đường dẫn Python',
+  ideDetectBtn:'Tự nhận diện & Lưu', ideFound:'Đã tìm thấy', ideNotFound:'Chưa tìm thấy', ideCustomInvalid:'Đường dẫn tùy chỉnh không hợp lệ',
+  ideCreateFolder:'Tạo thư mục bài mới', ideUnlink:'Bỏ liên kết', ideLinkedTo:'Thư mục:', ideUntitled:'Không tên',
+  ideCompileOk:'Biên dịch xong', ideExecTime:'Thời gian', ideExitCode:'Mã thoát',
+  ideSavedProblemsTab:'Bài đã gắn sao',
+  ideSavedEmptyProblems:'Chưa có bài nào được gắn sao trong Coding History. Bấm biểu tượng ★ trên bài tập để lưu vào đây.',
+  ideViewInHist:'Xem trong History', ideUnstar:'Bỏ sao', ideSwitchTheme:'Đổi giao diện Sáng/Tối'
+});
+Object.assign(I18N.en, {
+  ideTitle:'Code IDE', ideNav:'IDE', kViewLib:'Open Code IDE', kNew:'New item (problem / snippet)',
+  ideNewTab:'New tab', ideRun:'Run', ideRunTests:'Run tests', ideRunning:'Running…',
+  ideTimeout:'Timeout', ideFontSize:'Font', ideTabSize:'Tab',
+  ideLangCpp:'C++17', ideLangC:'C17', ideLangPy:'Python',
+  ideStmtBtn:'Statement', ideStmtTitle:'Linked Problem', ideStmtEmpty:'No problem screenshot available.',
+  ideSave:'Save', ideSaveAs:'Save As…', ideSaveDlgTitle:'Save solution file',
+  ideSaveDlgSub:'Save directly to a problem folder or pick a custom file path.',
+  ideCurrentFile:'Current file', ideFolderSection:'PROBLEM FOLDER', ideCustomPathSection:'CUSTOM SAVE PATH',
+  ideCustomPathPh:'e.g. contest/A.cpp or click Browse…', ideBrowse:'Browse…',
+  ideSaveToFolder:'Save to folder', ideSaveToPath:'Save to path',
+  ideNoFoldersYet:'No problem folders yet', ideNoFoldersHint:'Create a folder to keep this solution organized.',
+  idePickFooterHint:'Select a folder or enter a path to enable saving.',
+  ideSavedToHist:'Saved to problem folder', ideSavedToPath:p=>`Saved: ${p}`, ideNotSavedYet:'Not saved to folder',
+  ideOpenInIde:'Open in IDE', ideAiDebug:'Debug Error', ideAiTitle:'AI Debug Assistant',
+  ideAiApply:'Apply Code', ideAiApplied:'Applied AI code to editor', ideAiLoading:'Analyzing error…',
+  ideIoTab:'I/O', ideTestsTab:'Test Cases', ideStdin:'Input', ideStdout:'Output', ideStderr:'Compiler',
+  ideNoOutTitle:'No output yet', ideNoOutSub:'Press F9 to run your program', ideStderrReady:'Ready to compile', ideStderrSub:'Messages will appear here',
+  ideDiagnostics:'Diagnostics', ideNoDiags:'No diagnostics.', ideAddCase:'Add case', ideDupCase:'Duplicate', ideDelCase:'Delete',
+  ideExpected:'Expected Output', ideActual:'Actual Output', ideInput:'Input', ideCaseLabel:'Case',
+  ideNoCompiler:c=>`Compiler not found (${c}). Configure path in Settings.`, ideOpenSettings:'Compiler Settings',
+  ideCompilerSection:'Compilers & IDE (C / C++ / Python)', ideCPath:'C compiler path (gcc)', ideCppPath:'C++ compiler path (g++)', idePyPath:'Python path',
+  ideDetectBtn:'Detect & Save', ideFound:'Detected', ideNotFound:'Not found', ideCustomInvalid:'Custom path invalid',
+  ideCreateFolder:'Create new problem folder', ideUnlink:'Unlink', ideLinkedTo:'Folder:', ideUntitled:'untitled',
+  ideCompileOk:'Compiled', ideExecTime:'Time', ideExitCode:'Exit',
+  ideSavedProblemsTab:'Starred Problems',
+  ideSavedEmptyProblems:'No starred problems yet. Click the ★ star icon on any Coding History problem to keep it here.',
+  ideViewInHist:'View in History', ideUnstar:'Unstar', ideSwitchTheme:'Toggle Light/Dark theme'
+});
+Object.assign(I18N.ru, {
+  ideTitle:'Редактор IDE', ideNav:'IDE', kViewLib:'Открыть IDE', kNew:'Создать (задачу / сниппет)',
+  ideNewTab:'Новая вкладка', ideRun:'Запуск', ideRunTests:'Тесты', ideRunning:'Выполнение…',
+  ideTimeout:'Лимит', ideFontSize:'Шрифт', ideTabSize:'Таб',
+  ideLangCpp:'C++17', ideLangC:'C17', ideLangPy:'Python',
+  ideStmtBtn:'Условие', ideStmtTitle:'Связанная задача', ideStmtEmpty:'Нет снимка условия.',
+  ideSave:'Сохранить', ideSaveAs:'Путь…', ideSaveDlgTitle:'Сохранить файл решения',
+  ideSaveDlgSub:'Сохраните в папку задачи или выберите свой путь на диске.',
+  ideCurrentFile:'Текущий файл', ideFolderSection:'ПАПКА ЗАДАЧИ', ideCustomPathSection:'СВОЙ ПУТЬ СОХРАНЕНИЯ',
+  ideCustomPathPh:'Напр. contest/A.cpp или Обзор…', ideBrowse:'Обзор…',
+  ideSaveToFolder:'Сохранить в папку', ideSaveToPath:'Сохранить по пути',
+  ideNoFoldersYet:'Папок задач пока нет', ideNoFoldersHint:'Создайте папку, чтобы упорядочить решения.',
+  idePickFooterHint:'Выберите папку или укажите путь для сохранения.',
+  ideSavedToHist:'Сохранено в папку задачи', ideSavedToPath:p=>`Сохранено: ${p}`, ideNotSavedYet:'Путь не выбран',
+  ideOpenInIde:'Открыть в IDE', ideAiDebug:'Отладка', ideAiTitle:'ИИ-отладчик',
+  ideAiApply:'Применить код', ideAiApplied:'Код ИИ вставлен в редактор', ideAiLoading:'Анализ ошибки…',
+  ideIoTab:'I/O', ideTestsTab:'Тесты', ideStdin:'Input', ideStdout:'Output', ideStderr:'Compiler',
+  ideNoOutTitle:'Вывода пока нет', ideNoOutSub:'Нажмите F9 для запуска программы', ideStderrReady:'Готов к компиляции', ideStderrSub:'Сообщения появятся здесь',
+  ideDiagnostics:'Диагностика', ideNoDiags:'Ошибок нет.', ideAddCase:'Добавить тест', ideDupCase:'Дублировать', ideDelCase:'Удалить',
+  ideExpected:'Ожидаемый вывод', ideActual:'Фактический вывод', ideInput:'Ввод', ideCaseLabel:'Тест',
+  ideNoCompiler:c=>`Компилятор не найден (${c}). Укажите путь в настройках.`, ideOpenSettings:'Настройки компилятора',
+  ideCompilerSection:'Компиляторы и IDE (C / C++ / Python)', ideCPath:'Путь к C (gcc)', ideCppPath:'Путь к C++ (g++)', idePyPath:'Путь к Python',
+  ideDetectBtn:'Найти и сохранить', ideFound:'Найден', ideNotFound:'Не найден', ideCustomInvalid:'Неверный путь',
+  ideCreateFolder:'Создать новую папку задачи', ideUnlink:'Отвязать', ideLinkedTo:'Папка:', ideUntitled:'без_имени',
+  ideCompileOk:'Скомпилировано', ideExecTime:'Время', ideExitCode:'Код',
+  ideSavedProblemsTab:'Избранные задачи',
+  ideSavedEmptyProblems:'В Coding History пока нет задач со звездой. Нажмите ★ на задаче, чтобы добавить её сюда.',
+  ideViewInHist:'Открыть в History', ideUnstar:'Убрать звезду', ideSwitchTheme:'Переключить тему'
+});
 for (const locale of Object.values(I18N)) {
   for (const [key, value] of Object.entries(locale)) if (typeof value === 'string') locale[key] = value.replace(/algowiki/gi, 'Algooly');
   locale.tagline = ''; locale.ws = ''; locale.subtitle = ''; locale.credits = '';

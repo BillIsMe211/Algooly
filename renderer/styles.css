@@ -774,6 +774,7 @@ body:not(.has-bg) :is(#titlebar,#side,#list,#detail,#status,#searchbox,#hmain,.h
 
 .ide-center{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden}
 .ide-editor-wrap{flex:1;min-width:0;min-height:120px;overflow:hidden;position:relative;--ide-font-size:13px}
+#ideCmTa{width:100%;height:100%;resize:none;border:0;outline:0;padding:12px 14px;background:var(--panel-c);color:var(--text);font-family:var(--mono);font-size:var(--ide-font-size,13px);line-height:1.55}
 .ide-editor-wrap .CodeMirror{height:100%;font-family:var(--mono);font-size:var(--ide-font-size,13px);line-height:1.55;font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0}
 .cm-s-algooly.CodeMirror{background:#fff;color:#1b2333}
 .cm-s-algooly .CodeMirror-gutters{background:#f6f8fc;border-right:1px solid #e4e9f2}

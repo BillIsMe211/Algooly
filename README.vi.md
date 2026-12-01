@@ -6,7 +6,7 @@ Algooly là ứng dụng desktop Electron (và web Node cục bộ) kết hợp 
 
 ## Tính năng chính
 
-- **IDE Lập trình thi đấu tối giản (`</>`):** Trình soạn thảo `CodeMirror 5` offline (`vendor/codemirror/`) hỗ trợ **C++17** (`g++ -std=c++17 -O2 -Wall`), **C17** (`gcc -std=c17 -O2 -Wall`) và **Python** (`python3`/`python`), tự đóng ngoặc, gấp code, nhiều tab, gợi ý từ khóa CP (`Ctrl+Space`), đồng bộ theme Sáng/Tối (có nút đổi nhanh trên thanh tiêu đề), chỉnh cỡ chữ/tab, nhảy tới dòng lỗi biên dịch khi bấm, khung chạy I/O (`F9`) đo ms + nút sao chép + ngắt TLE, và chạy hàng loạt Test Case (`AC`/`WA`/`TLE`/`RE`/`CE`).
+- **IDE Lập trình thi đấu tối giản (`</>`):** Trình soạn thảo `CodeMirror 5` offline (`node_modules/codemirror/`) hỗ trợ **C++17** (`g++ -std=c++17 -O2 -Wall`), **C17** (`gcc -std=c17 -O2 -Wall`) và **Python** (`python3`/`python`), tự đóng ngoặc, gấp code, nhiều tab, gợi ý từ khóa CP (`Ctrl+Space`), đồng bộ theme Sáng/Tối (có nút đổi nhanh trên thanh tiêu đề), chỉnh cỡ chữ/tab, nhảy tới dòng lỗi biên dịch khi bấm, khung chạy I/O (`F9`) đo ms + nút sao chép + ngắt TLE, và chạy hàng loạt Test Case (`AC`/`WA`/`TLE`/`RE`/`CE`).
 - **Tự động lưu & Đường dẫn tùy chọn:** `Ctrl+S` lưu thẳng vào thư mục bài toán Coding History đã liên kết (`solution.cpp`/`solution.c`/`solution.py`) hoặc đường dẫn tùy chỉnh hiện tại. Dùng **Lưu thành…** (`Ctrl+Shift+S` hoặc bấm vào đích lưu trên thanh trạng thái) để chọn thư mục bài toán hoặc đặt đường dẫn lưu riêng (`algooly-data/workspace` ở chế độ web, hộp thoại lưu hệ thống ở Electron). Khi chụp đề mới, ứng dụng tự mở tab IDE liên kết kèm khung xem ảnh đề bài (`problem.png`) song song ngay trong IDE.
 - **Trợ lý AI Gỡ lỗi & Nhận diện đề:** Dùng **Gỡ lỗi** ngay trên thanh công cụ IDE qua Gemini hoặc API tương thích OpenAI, cùng tùy chọn tự nhận diện tên bài và ước lượng độ khó khi chụp ảnh (chưa chọn model mặc định; cấu hình trong Cài đặt).
 - **Coding History & Mục Đã lưu riêng biệt:** Chụp màn hình hoặc vùng chọn vào thư mục lịch sử cục bộ (`meta.json`, ảnh, lời giải, verdict) theo ngày/thư mục; toàn bộ bài gắn sao (`star: true`) được đưa riêng vào mục **Đã lưu** để ôn tập và mở nhanh trong IDE.
@@ -20,8 +20,8 @@ Tiến trình chính của Electron (và `server.js` ở chế độ web) xử l
 Cấu trúc mã nguồn:
 
 - `main.js`, `preload.js`, `code-runner.js`, `server.js`, `notify-preload.js`, `region-preload.js`: tiến trình Electron/web, trình biên dịch/chạy code và cầu nối preload.
-- `renderer/`: giao diện (`ide.js`, `saved.js`, `history.js`, `progress.js`, `snippets.js`, `app.js`), kiểu dáng, bản dịch và cửa sổ chụp ảnh/thông báo.
-- `vendor/`: thư viện hiển thị offline (`codemirror/`, `katex/`, `hljs/`, `marked.min.js`, `d3.min.js`) và phông chữ được đóng gói.
+- `renderer/`: giao diện (`ide.js`, `saved.js`, `history.js`, `progress.js`, `snippets.js`, `app.js`), kiểu dáng, bản dịch, phông chữ và cửa sổ chụp ảnh/thông báo.
+- `node_modules/`: thư viện offline cài qua npm (`codemirror`, `katex`, `@highlightjs/cdn-assets`, `marked`, `d3`).
 
 Mặc định, lịch sử nằm trong `Algooly History` ở thư mục Documents của người dùng (hoặc `algooly-data/history` ở chế độ web; tệp workspace độc lập mặc định nằm trong `algooly-data/workspace`). Nếu thư mục `AlgoWiki History` cũ đã tồn tại và thư mục mới chưa có, ứng dụng tiếp tục dùng thư mục cũ. Có thể chọn thư mục lịch sử và đường dẫn trình biên dịch `gcc` / `g++` / `python` tùy chỉnh trong Cài đặt. Cài đặt Electron/server, bao gồm nhà cung cấp AI, khóa API, model, base URL (với nhà cung cấp tương thích OpenAI), đường dẫn compiler và thư mục lịch sử, được lưu trong `config.json` thuộc thư mục `userData` của Electron; tùy chọn renderer và tab IDE dùng `localStorage` của trình duyệt. Trên Windows, ứng dụng giữ lại thư mục dữ liệu người dùng `%APPDATA%\algowiki` cũ để tương thích.
 

@@ -6,7 +6,7 @@ Algooly is an Electron desktop (and local Node web) app pairing a lightweight co
 
 ## Key features
 
-- **Minimal Competitive Programming IDE (`</>`):** Offline `CodeMirror 5` editor (`vendor/codemirror/`) supporting **C++17** (`g++ -std=c++17 -O2 -Wall`), **C17** (`gcc -std=c17 -O2 -Wall`), and **Python** (`python3`/`python`), auto-closing brackets, code folding, multi-tab editing, CP autocomplete (`Ctrl+Space`), Light/Dark theme sync (with quick header toggle), font/tab size controls, clickable compiler diagnostics, an I/O runner (`F9`) with millisecond timing, copy buttons, and TLE kill protection, and a multi-testcase batch runner (`AC`/`WA`/`TLE`/`RE`/`CE`).
+- **Minimal Competitive Programming IDE (`</>`):** Offline `CodeMirror 5` editor (`node_modules/codemirror/`) supporting **C++17** (`g++ -std=c++17 -O2 -Wall`), **C17** (`gcc -std=c17 -O2 -Wall`), and **Python** (`python3`/`python`), auto-closing brackets, code folding, multi-tab editing, CP autocomplete (`Ctrl+Space`), Light/Dark theme sync (with quick header toggle), font/tab size controls, clickable compiler diagnostics, an I/O runner (`F9`) with millisecond timing, copy buttons, and TLE kill protection, and a multi-testcase batch runner (`AC`/`WA`/`TLE`/`RE`/`CE`).
 - **Auto-Save & Custom Save Paths:** `Ctrl+S` saves directly to the linked Coding History problem folder (`solution.cpp`/`solution.c`/`solution.py`) or chosen custom file path. Use **Save As…** (`Ctrl+Shift+S` or click the status bar destination) to link a problem folder or pick any custom save path (`algooly-data/workspace` in web mode, native save dialog in Electron). New screen captures automatically open a linked IDE tab with an inline side-by-side Problem Statement viewer (`problem.png`).
 - **AI Debug & Problem Labeling:** Use **Debug Error** from the IDE toolbar via your configured Gemini or OpenAI-compatible provider, plus optional auto-naming and difficulty estimation for captured problems (no AI model is selected by default; configure in Settings).
 - **Coding History & Dedicated Saved View:** Capture screens or regions into local problem folders (`meta.json`, images, solutions, verdicts) with chronological/folder organization, while all starred problems (`star: true`) are routed cleanly into the dedicated **Saved** section for quick review and one-click opening in the IDE.
@@ -20,8 +20,8 @@ The Electron main process (and `server.js` in web mode) handles capture, filesys
 Source layout:
 
 - `main.js`, `preload.js`, `code-runner.js`, `server.js`, `notify-preload.js`, `region-preload.js`: Electron/web backend processes, compiler runner, and preload bridges.
-- `renderer/`: interface (`ide.js`, `saved.js`, `history.js`, `progress.js`, `snippets.js`, `app.js`), styles, translations, and capture/notification windows.
-- `vendor/`: bundled offline rendering libraries (`codemirror/`, `katex/`, `hljs/`, `marked.min.js`, `d3.min.js`) and fonts.
+- `renderer/`: interface (`ide.js`, `saved.js`, `history.js`, `progress.js`, `snippets.js`, `app.js`), styles, translations, fonts, and capture/notification windows.
+- `node_modules/`: offline dependencies (`codemirror`, `katex`, `@highlightjs/cdn-assets`, `marked`, `d3`).
 
 History defaults to `Algooly History` in the user's Documents folder (or `algooly-data/history` in web mode; standalone workspace files default to `algooly-data/workspace`). An existing `AlgoWiki History` folder is reused when the new folder does not exist. You can choose a different history root and custom `gcc` / `g++` / `python` paths in Settings. Electron/server settings, including the selected AI provider, API key, model, base URL (for OpenAI-compatible providers), compiler paths, and history root, are saved in `config.json` under Electron's `userData` directory; renderer preferences and IDE tabs use browser `localStorage`. On Windows, an existing `%APPDATA%\algowiki` user-data directory is retained for compatibility.
 

@@ -2050,16 +2050,16 @@ app.post('/api/import-folder', (req, res) => {
 });
 
 
-// Vendor libraries from node_modules (replaces Electron build-time vendor/)
-app.get('/vendor/marked.min.js', (req, res) => {
+// Vendor libraries served directly from node_modules for both web and Electron
+app.get(['/node_modules/marked/marked.min.js', '/vendor/marked.min.js'], (req, res) => {
   res.sendFile(path.join(__dirname, 'node_modules/marked/marked.min.js'));
 });
-app.get('/vendor/d3.min.js', (req, res) => {
+app.get(['/node_modules/d3/dist/d3.min.js', '/vendor/d3.min.js'], (req, res) => {
   res.sendFile(path.join(__dirname, 'node_modules/d3/dist/d3.min.js'));
 });
-app.use('/vendor/katex', express.static(path.join(__dirname, 'node_modules/katex/dist')));
-app.use('/vendor/hljs', express.static(path.join(__dirname, 'node_modules/@highlightjs/cdn-assets')));
-app.use('/vendor/codemirror', express.static(path.join(__dirname, 'node_modules/codemirror')));
+app.use(['/node_modules/katex/dist', '/vendor/katex'], express.static(path.join(__dirname, 'node_modules/katex/dist')));
+app.use(['/node_modules/@highlightjs/cdn-assets', '/vendor/hljs'], express.static(path.join(__dirname, 'node_modules/@highlightjs/cdn-assets')));
+app.use(['/node_modules/codemirror', '/vendor/codemirror'], express.static(path.join(__dirname, 'node_modules/codemirror')));
 
 // Serve renderer assets at both / and /renderer
 app.use('/renderer', express.static(path.join(__dirname, 'renderer')));

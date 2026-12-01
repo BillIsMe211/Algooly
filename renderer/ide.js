@@ -65,33 +65,40 @@ if __name__ == '__main__':
   const ICON_COPY = '<svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="1.4"/><path d="M9 4V2.8A1 1 0 008 1.8H2.8a1 1 0 00-1 1V8a1 1 0 001 1H4"/></svg>';
   const ICON_PLAY = '<svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M4 2.8l7 4.2-7 4.2z"/></svg>';
   const ICON_BUG = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 6.2a2.5 2.5 0 015 0V10a2.5 2.5 0 01-5 0z"/><path d="M6.3 3.9L5 2.5M9.7 3.9L11 2.5M3 7h2.5M10.5 7H13M2.5 10.5h3M10.5 10.5h3M4 13.2l1.8-1.4M12 13.2l-1.8-1.4"/></svg>';
-  const ICON_SAVE = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2.5h8.2l2.3 2.3V13a.8.8 0 01-.8.8H3.3a.8.8 0 01-.8-.8V3.3a.8.8 0 01.5-.8z"/><path d="M5 2.5v3.6h5.2V2.5M5.2 13.8v-4h5.6v4"/></svg>';
   const ICON_SHIELD = '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M9 2.2l5.5 2.1v4.4c0 3.4-2.3 6.1-5.5 7.1-3.2-1-5.5-3.7-5.5-7.1V4.3z"/><path d="M6.7 9.1l1.6 1.6 3.1-3.3" stroke-linecap="round"/></svg>';
   const ICON_FOLDER = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2.5 5.5A1.5 1.5 0 014 4h4l1.6 2H16a1.5 1.5 0 011.5 1.5v7A1.5 1.5 0 0116 16H4a1.5 1.5 0 01-1.5-1.5z"/></svg>';
   const ICON_CODE_BADGE = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5"/></svg>';
+
+  const ICON_CHEV = '<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg>';
+  const FONT_SIZES = [12, 13, 14, 15, 16, 18];
+  const TIMEOUTS = [1000, 2000, 3000, 5000, 10000];
+  const LANGS = ['cpp', 'c', 'py'];
 
   let C, api, mounted = false, active = false, cm = null, syncingCm = false;
   let running = false, aiBusy = false, diagMarks = [];
   let stmtCache = null, stmtZoom = 1, stmtIdx = 0;
   let aiState = { open: false, text: '', codeBlock: '', error: '' };
   let lastRun = null;
+  let cmRefreshQueued = false;
+  const saving = new Set();
 
   let state = loadState();
 
   function defaultTab(overrides = {}) {
-    const lang = overrides.lang === 'c' ? 'c' : overrides.lang === 'py' ? 'py' : 'cpp';
-    const ext = lang === 'c' ? 'c' : lang === 'py' ? 'py' : 'cpp';
+    const lang = LANGS.includes(overrides.lang) ? overrides.lang : 'cpp';
+    const code = overrides.code != null ? overrides.code : (STARTERS[lang] || STARTERS.cpp);
     return Object.assign({
       id: 'tab_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-      title: `main.${ext}`,
+      title: `main.${lang === 'py' ? 'py' : lang === 'c' ? 'c' : 'cpp'}`,
       lang,
-      code: STARTERS[lang] || STARTERS.cpp,
+      code,
+      savedCode: code,
       linkedProblemId: '',
       linkedTitle: '',
       customSavePath: '',
       customDisplayPath: '',
       dirty: false
-    }, overrides);
+    }, overrides, { lang, code });
   }
 
   function loadState() {
@@ -101,7 +108,9 @@ if __name__ == '__main__':
       showStatement: true,
       runnerOpen: true,
       runnerTab: 'io',
-      runnerHeight: 220,
+      runnerHeight: 240,
+      stmtWidth: 340,
+      aiWidth: 360,
       stdin: '',
       tests: [{ id: 'tc_1', name: 'Sample 1', input: '', expected: '' }],
       timeoutMs: 2000,
@@ -113,36 +122,26 @@ if __name__ == '__main__':
       if (saved && typeof saved === 'object') Object.assign(base, saved);
     } catch (e) {}
     if (!Array.isArray(base.tabs) || !base.tabs.length) {
-      const t = {
-        id: 'tab_' + Date.now(),
-        title: 'main.cpp',
-        lang: 'cpp',
-        code: STARTERS.cpp,
-        linkedProblemId: '',
-        linkedTitle: '',
-        customSavePath: '',
-        customDisplayPath: '',
-        dirty: false
-      };
-      base.tabs = [t];
-      base.activeId = t.id;
+      base.tabs = [defaultTab()];
     } else {
-      base.tabs = base.tabs.map(t => Object.assign({
-        linkedProblemId: '',
-        linkedTitle: '',
-        customSavePath: '',
-        customDisplayPath: '',
-        dirty: false
-      }, t));
+      base.tabs = base.tabs.map(t => {
+        const tab = defaultTab(t);
+        // Tabs saved before the snapshot existed keep their dirty flag until the next save.
+        if (t.savedCode == null) tab.savedCode = t.dirty ? null : tab.code;
+        return tab;
+      });
     }
     if (!base.tabs.some(t => t.id === base.activeId)) base.activeId = base.tabs[0].id;
     if (!Array.isArray(base.tests) || !base.tests.length) {
       base.tests = [{ id: 'tc_1', name: 'Sample 1', input: '', expected: '' }];
     }
-    base.fontSize = Math.max(11, Math.min(22, Number(base.fontSize) || 13));
+    const num = (v, lo, hi, d) => Math.max(lo, Math.min(hi, Number(v) || d));
+    base.fontSize = num(base.fontSize, 11, 22, 13);
     base.tabSize = Number(base.tabSize) === 2 ? 2 : 4;
-    base.timeoutMs = Math.max(500, Math.min(30000, Number(base.timeoutMs) || 2000));
-    base.runnerHeight = Math.max(140, Math.min(460, Number(base.runnerHeight) || 220));
+    base.timeoutMs = num(base.timeoutMs, 500, 30000, 2000);
+    base.runnerHeight = num(base.runnerHeight, 120, 600, 240);
+    base.stmtWidth = num(base.stmtWidth, 240, 700, 340);
+    base.aiWidth = num(base.aiWidth, 260, 700, 360);
     return base;
   }
 
@@ -158,6 +157,8 @@ if __name__ == '__main__':
           runnerOpen: !!state.runnerOpen,
           runnerTab: state.runnerTab,
           runnerHeight: state.runnerHeight,
+          stmtWidth: state.stmtWidth,
+          aiWidth: state.aiWidth,
           stdin: state.stdin,
           tests: state.tests.slice(0, 50),
           timeoutMs: state.timeoutMs,
@@ -174,6 +175,16 @@ if __name__ == '__main__':
   const curTab = () => state.tabs.find(t => t.id === state.activeId) || state.tabs[0];
   const cmMode = lang => lang === 'c' ? 'text/x-csrc' : lang === 'py' ? 'text/x-python' : 'text/x-c++src';
   const extFor = lang => lang === 'c' ? 'c' : lang === 'py' ? 'py' : 'cpp';
+  const destinationLabel = tab => !tab ? '' : tab.customSavePath
+    ? (tab.customDisplayPath || tab.customSavePath)
+    : tab.linkedProblemId ? (tab.linkedTitle || tab.linkedProblemId) : '';
+  const syncDirty = tab => { tab.dirty = tab.savedCode == null ? true : tab.code !== tab.savedCode; };
+  const markSaved = tab => { tab.savedCode = tab.code; tab.dirty = false; };
+  const refreshCm = () => {
+    if (cmRefreshQueued) return;
+    cmRefreshQueued = true;
+    requestAnimationFrame(() => { cmRefreshQueued = false; if (cm) cm.refresh(); });
+  };
   const langLabel = (lang, t = T()) => lang === 'c' ? (t.ideLangC || 'C17') : lang === 'py' ? (t.ideLangPy || 'Python') : (t.ideLangCpp || 'C++17');
 
   function registerHintHelper() {
@@ -277,23 +288,99 @@ if __name__ == '__main__':
 
   function updateStatusBar() {
     if (!active) return;
-    const stCount = $('#stCount');
-    const stCursor = $('#stCursor');
+    const left = $('#stCount');
+    const right = $('#stCursor');
     const tab = curTab();
+    if (!tab) return;
     const t = T();
-    if (stCount && tab) {
-      const targetLabel = tab.customSavePath
-        ? (tab.customDisplayPath || tab.customSavePath)
-        : tab.linkedProblemId
-          ? (tab.linkedTitle || tab.linkedProblemId)
-          : (t.ideNotSavedYet || 'Not saved to folder');
-      const dirtyPrefix = tab.dirty ? '● ' : '';
-      stCount.textContent = `${tab.title} · ${dirtyPrefix}${targetLabel}`;
+    if (left) {
+      left.textContent = `${tab.title} · ${tab.dirty ? '● ' : ''}${destinationLabel(tab) || (t.ideNotSavedYet || 'Not saved to a folder')}`;
     }
-    if (stCursor && tab) {
-      const pos = cm ? cm.getCursor() : { line: 0, ch: 0 };
-      stCursor.textContent = `Ln ${pos.line + 1}, Col ${pos.ch + 1} · Spaces: ${state.tabSize} · UTF-8 · ${langLabel(tab.lang, t)}`;
+    if (!right) return;
+    const pos = cm ? cm.getCursor() : { line: 0, ch: 0 };
+    const key = `${tab.lang}|${state.tabSize}|${state.fontSize}`;
+    if (right.dataset.ideKey !== key) {
+      right.dataset.ideKey = key;
+      right.innerHTML = `<span class="st-pos"></span>
+        <button type="button" class="st-btn" data-st="tab" title="${esc(t.ideTabSize || 'Tab size')}">Spaces: ${state.tabSize}</button>
+        <button type="button" class="st-btn" data-st="font" title="${esc(t.ideFontSize || 'Font size')}">${state.fontSize} px</button>
+        <span>UTF-8</span>
+        <span class="st-sel"><select id="stLang" aria-label="${esc(t.ideLang || 'Language')}">${LANGS.map(l => `<option value="${l}" ${l === tab.lang ? 'selected' : ''}>${esc(langLabel(l, t))}</option>`).join('')}</select></span>`;
     }
+    const posEl = right.querySelector('.st-pos');
+    if (posEl) posEl.textContent = `Ln ${pos.line + 1}, Col ${pos.ch + 1}`;
+  }
+
+  function setLang(tab, value) {
+    if (!tab) return;
+    const next = LANGS.includes(value) ? value : 'cpp';
+    if (next === tab.lang) return;
+    const oldExt = extFor(tab.lang);
+    const wasStarter = tab.code === STARTERS[tab.lang];
+    tab.lang = next;
+    if (tab.title.endsWith('.' + oldExt)) tab.title = tab.title.slice(0, -(oldExt.length + 1)) + '.' + extFor(next);
+    if (wasStarter) {
+      tab.code = STARTERS[next];
+      tab.savedCode = tab.dirty ? tab.savedCode : tab.code;
+    }
+    syncDirty(tab);
+    lastRun = null;
+    persist();
+    syncAll();
+  }
+
+  function bindStatusBar() {
+    const bar = document.getElementById('stCursor');
+    if (!bar || bar.dataset.ideBound) return;
+    bar.dataset.ideBound = '1';
+    bar.addEventListener('click', e => {
+      const b = e.target.closest('[data-st]');
+      if (!b || !active) return;
+      if (b.dataset.st === 'tab') state.tabSize = state.tabSize === 2 ? 4 : 2;
+      else state.fontSize = FONT_SIZES[(FONT_SIZES.indexOf(state.fontSize) + 1) % FONT_SIZES.length];
+      persist();
+      applyEditorPrefs();
+    });
+    bar.addEventListener('change', e => {
+      if (e.target.id === 'stLang' && active) setLang(curTab(), e.target.value);
+    });
+  }
+
+  function bindSplitter(el, { axis, sign, min, max, get, set }) {
+    if (!el) return;
+    const clamp = v => Math.round(Math.max(min, Math.min(max(), v)));
+    el.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      const pos = ev => (axis === 'x' ? ev.clientX : ev.clientY);
+      const start = pos(e);
+      const base = get();
+      el.setPointerCapture(e.pointerId);
+      el.classList.add('drag');
+      document.body.classList.add('ide-resizing');
+      const move = ev => { set(clamp(base + sign * (pos(ev) - start))); refreshCm(); };
+      const up = () => {
+        el.classList.remove('drag');
+        document.body.classList.remove('ide-resizing');
+        el.removeEventListener('pointermove', move);
+        el.removeEventListener('pointerup', up);
+        el.removeEventListener('pointercancel', up);
+        persist();
+        refreshCm();
+      };
+      el.addEventListener('pointermove', move);
+      el.addEventListener('pointerup', up);
+      el.addEventListener('pointercancel', up);
+    });
+    el.addEventListener('keydown', e => {
+      const grow = axis === 'x' ? 'ArrowRight' : 'ArrowDown';
+      const shrink = axis === 'x' ? 'ArrowLeft' : 'ArrowUp';
+      if (e.key !== grow && e.key !== shrink) return;
+      e.preventDefault();
+      set(clamp(get() + sign * (e.key === grow ? 16 : -16)));
+      persist();
+      refreshCm();
+    });
   }
 
   function mount() {
@@ -306,18 +393,20 @@ if __name__ == '__main__':
       <div class="ide-shell">
         <div class="ide-tabbar" id="ideTabbar"></div>
         <div class="ide-toolbar" id="ideToolbar"></div>
-        <div class="ide-body">
+        <div class="ide-body" id="ideBody">
           <aside class="ide-stmt" id="ideStmtPane" hidden></aside>
+          <div class="ide-split v" id="ideSplitStmt" role="separator" aria-orientation="vertical" aria-label="Resize statement pane" tabindex="0" hidden></div>
           <div class="ide-center">
             <div class="ide-editor-wrap" id="ideEditorWrap">
               <textarea id="ideCmTa"></textarea>
             </div>
+            <div class="ide-split h" id="ideSplitRunner" role="separator" aria-orientation="horizontal" aria-label="Resize runner" tabindex="0"></div>
             <div class="ide-runner" id="ideRunner">
-              <div class="ide-runner-resizer" id="ideRunnerResizer" title="Drag to resize"></div>
               <div class="ide-runner-head" id="ideRunnerHead"></div>
               <div class="ide-runner-body" id="ideRunnerBody"></div>
             </div>
           </div>
+          <div class="ide-split v" id="ideSplitAi" role="separator" aria-orientation="vertical" aria-label="Resize assistant pane" tabindex="0" hidden></div>
           <aside class="ide-ai" id="ideAiPane" hidden></aside>
         </div>
       </div>`;
@@ -360,7 +449,7 @@ if __name__ == '__main__':
         const tab = curTab();
         if (!tab) return;
         tab.code = cm.getValue();
-        tab.dirty = true;
+        syncDirty(tab);
         clearDiagnostics();
         persist();
         renderTabbar();
@@ -371,39 +460,43 @@ if __name__ == '__main__':
       });
     }
 
-    initRunnerResize();
+    initSplitters();
     bindEvents(host);
     syncAll();
   }
 
-  function initRunnerResize() {
-    const bar = $('#ideRunnerResizer');
-    if (!bar) return;
-    bar.addEventListener('mousedown', e => {
-      e.preventDefault();
-      const runner = $('#ideRunner');
-      const startY = e.clientY;
-      const startH = runner ? runner.getBoundingClientRect().height : state.runnerHeight;
-      const onMove = ev => {
-        state.runnerHeight = Math.max(130, Math.min(480, Math.round(startH + (startY - ev.clientY))));
-        applyRunnerHeight();
-      };
-      const onUp = () => {
-        document.removeEventListener('mousemove', onMove);
-        document.removeEventListener('mouseup', onUp);
-        persist();
-        if (cm) cm.refresh();
-      };
-      document.addEventListener('mousemove', onMove);
-      document.addEventListener('mouseup', onUp);
+  function initSplitters() {
+    const body = $('#ideBody');
+    const center = $('.ide-center');
+    const room = (el, keep) => () => Math.max(keep, (el ? (el === body ? el.clientWidth : el.clientHeight) : 0) - keep);
+    bindSplitter($('#ideSplitRunner'), {
+      axis: 'y', sign: -1, min: 120, max: () => Math.max(160, (center ? center.clientHeight : 600) - 140),
+      get: () => state.runnerHeight, set: v => { state.runnerHeight = v; applyRunnerHeight(); }
     });
+    bindSplitter($('#ideSplitStmt'), {
+      axis: 'x', sign: 1, min: 240, max: room(body, 420),
+      get: () => state.stmtWidth, set: v => { state.stmtWidth = v; applyPaneWidths(); }
+    });
+    bindSplitter($('#ideSplitAi'), {
+      axis: 'x', sign: -1, min: 260, max: room(body, 420),
+      get: () => state.aiWidth, set: v => { state.aiWidth = v; applyPaneWidths(); }
+    });
+  }
+
+  function applyPaneWidths() {
+    const body = $('#ideBody');
+    if (!body) return;
+    body.style.setProperty('--stmt-w', `${state.stmtWidth}px`);
+    body.style.setProperty('--ai-w', `${state.aiWidth}px`);
   }
 
   function applyRunnerHeight() {
     const runner = $('#ideRunner');
     if (!runner) return;
     runner.classList.toggle('collapsed', !state.runnerOpen);
-    runner.style.height = state.runnerOpen ? `${state.runnerHeight}px` : '34px';
+    runner.style.height = state.runnerOpen ? `${state.runnerHeight}px` : '30px';
+    const split = $('#ideSplitRunner');
+    if (split) split.hidden = !state.runnerOpen;
   }
 
   function applyEditorPrefs() {
@@ -437,6 +530,7 @@ if __name__ == '__main__':
   function syncAll() {
     if (!mounted) return;
     applyEditorPrefs();
+    applyPaneWidths();
     applyRunnerHeight();
     renderTabbar();
     renderToolbar();
@@ -451,23 +545,21 @@ if __name__ == '__main__':
     const el = $('#ideTabbar');
     if (!el) return;
     const t = T();
+    const multi = state.tabs.length > 1;
     const tabsHtml = state.tabs.map(tab => {
       const on = tab.id === state.activeId;
       const badge = tab.lang === 'c' ? 'C' : tab.lang === 'py' ? 'PY' : 'C++';
-      const destTip = tab.customSavePath
-        ? (tab.customDisplayPath || tab.customSavePath)
-        : tab.linkedProblemId
-          ? (tab.linkedTitle || tab.linkedProblemId)
-          : '';
-      return `<div class="ide-tab ${on ? 'on' : ''}" data-ide-tab="${esc(tab.id)}" role="tab" aria-selected="${on}" tabindex="0">
+      const dirtyMark = `<i class="ide-dirty" title="${esc(t.ideUnsaved || 'Unsaved changes')}"></i>`;
+      const slot = multi
+        ? `<button type="button" class="ide-tx ${tab.dirty ? 'dirty' : ''}" data-ide-close="${esc(tab.id)}" aria-label="${esc(t.close || 'Close')}">${dirtyMark}<span class="ide-x">×</span></button>`
+        : (tab.dirty ? `<span class="ide-tx dirty">${dirtyMark}</span>` : '');
+      return `<div class="ide-tab ${on ? 'on' : ''}" data-ide-tab="${esc(tab.id)}" role="tab" aria-selected="${on}" tabindex="0" title="${esc(destinationLabel(tab) || tab.title)}">
         <span class="ide-tlang ${tab.lang}">${badge}</span>
-        ${destTip ? `<span class="ide-tlink" title="${esc(destTip)}">●</span>` : ''}
         <span class="ide-ttitle">${esc(tab.title)}</span>
-        ${tab.dirty ? '<span class="ide-tdot" title="Unsaved">•</span>' : ''}
-        ${state.tabs.length > 1 ? `<button type="button" class="ide-tx" data-ide-close="${esc(tab.id)}" aria-label="Close">×</button>` : ''}
+        ${slot}
       </div>`;
     }).join('');
-    el.innerHTML = `<div class="ide-tabs" role="tablist">${tabsHtml}</div><button type="button" class="ide-tbtn ic" data-ide-act="new-tab" title="${esc(t.ideNewTab || 'New tab')}">+</button>`;
+    el.innerHTML = `<div class="ide-tabs" role="tablist">${tabsHtml}</div><button type="button" class="ide-tbtn" data-ide-act="new-tab" aria-label="${esc(t.ideNewTab || 'New tab')}" title="${esc(t.ideNewTab || 'New tab')}">+</button>`;
   }
 
   function renderToolbar() {
@@ -475,49 +567,17 @@ if __name__ == '__main__':
     if (!el) return;
     const t = T();
     const tab = curTab();
+    const dest = destinationLabel(tab);
     const hasLink = !!(tab && tab.linkedProblemId);
-    const hasCustomPath = !!(tab && tab.customSavePath);
-    const opt = (v, cur, label) => `<option value="${esc(v)}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(label)}</option>`;
-    const destLabel = hasCustomPath
-      ? (tab.customDisplayPath || tab.customSavePath)
-      : hasLink
-        ? (tab.linkedTitle || tab.linkedProblemId)
-        : '';
-
     el.innerHTML = `
-      <span class="sel ide-sel"><select id="ideLang" aria-label="Language">
-        ${opt('cpp', tab.lang, t.ideLangCpp || 'C++17')}
-        ${opt('c', tab.lang, t.ideLangC || 'C17')}
-        ${opt('py', tab.lang, t.ideLangPy || 'Python')}
-      </select></span>
-      <label class="ide-ctl" title="${esc(t.ideFontSize || 'Font')}">
-        <span>${esc(t.ideFontSize || 'Font')}</span>
-        <span class="sel ide-sel"><select id="ideFontSize" aria-label="${esc(t.ideFontSize || 'Font')}">
-          ${[12, 13, 14, 15, 16, 18].map(s => opt(s, state.fontSize, `${s}px`)).join('')}
-        </select></span>
-      </label>
-      <label class="ide-ctl" title="${esc(t.ideTabSize || 'Tab')}">
-        <span>${esc(t.ideTabSize || 'Tab')}</span>
-        <span class="sel ide-sel"><select id="ideTabSize" aria-label="${esc(t.ideTabSize || 'Tab')}">
-          ${opt(2, state.tabSize, '2')}
-          ${opt(4, state.tabSize, '4')}
-        </select></span>
-      </label>
-      <label class="ide-ctl" title="${esc(t.ideTimeout || 'Timeout')}">
-        <span>${esc(t.ideTimeout || 'Timeout')}</span>
-        <span class="sel ide-sel"><select id="ideTimeout" aria-label="${esc(t.ideTimeout || 'Timeout')}">
-          ${[1000, 2000, 3000, 5000, 10000].map(ms => opt(ms, state.timeoutMs, `${ms / 1000}s`)).join('')}
-        </select></span>
-      </label>
+      <button type="button" class="ide-dest ${dest ? '' : 'empty'}" data-ide-act="save-as" title="${esc(t.ideChooseFolderTip || 'Choose where to save (Ctrl+Shift+S)')}">
+        ${ICON_FOLDER}<span class="ide-dest-path">${esc(dest || (t.ideNoFolder || 'No folder yet · Ctrl+S creates one'))}</span>${ICON_CHEV}
+      </button>
+      ${dest ? `<button type="button" class="hb ic" data-ide-act="unlink" aria-label="${esc(t.ideUnlink || 'Unlink')}" title="${esc(t.ideUnlink || 'Unlink')}">×</button>` : ''}
       <span class="sp"></span>
-      ${destLabel ? `<span class="ide-linked" title="${esc(destLabel)}"><button type="button" class="ide-dest-btn" data-ide-act="save-as">${esc(destLabel)}</button><button type="button" data-ide-act="unlink" title="${esc(t.ideUnlink || 'Unlink')}">×</button></span>` : ''}
       ${hasLink ? `<button type="button" id="ideStmtBtn" class="hb ${state.showStatement ? 'on' : ''}" data-ide-act="toggle-stmt">${esc(t.ideStmtBtn || 'Statement')}</button>` : ''}
-      <div class="ide-save-grp">
-        <button type="button" id="ideSaveBtn" class="hb" data-ide-act="save-cur" title="Ctrl+S">${ICON_SAVE}<span>${esc(t.ideSave || 'Save')}</span><kbd>Ctrl+S</kbd></button>
-        <button type="button" id="ideSaveAsBtn" class="hb" data-ide-act="save-as" title="${esc(t.ideSaveAs || 'Save As…')}">${esc(t.ideSaveAs || 'Save As…')}</button>
-      </div>
-      <button type="button" id="ideDebugBtn" class="hb" data-ide-ai="debug" ${aiBusy ? 'disabled' : ''}>${ICON_BUG}<span>${esc(t.ideAiDebug || 'Debug Error')}</span></button>
-      <button type="button" id="ideRunTestsBtn" class="hb" data-ide-act="run-batch" ${running ? 'disabled' : ''}>${esc(t.ideRunTests || 'Run Tests')}</button>
+      <button type="button" id="ideDebugBtn" class="hb" data-ide-ai="debug" ${aiBusy ? 'disabled' : ''}>${ICON_BUG}<span>${esc(t.ideAiDebug || 'Debug')}</span></button>
+      <button type="button" id="ideRunTestsBtn" class="hb" data-ide-act="run-batch" ${running ? 'disabled' : ''}>${esc(t.ideRunTests || 'Run tests')} <kbd>Ctrl+↵</kbd></button>
       <button type="button" id="ideRunBtn" class="hb pri" data-ide-act="run-io" ${running ? 'disabled' : ''}>${ICON_PLAY}<span>${running ? esc(t.ideRunning || 'Running…') : esc(t.ideRun || 'Run')}</span><kbd>F9</kbd></button>
     `;
   }
@@ -557,16 +617,16 @@ if __name__ == '__main__':
     }
 
     head.innerHTML = `
-      <div class="seg2 ide-r-tabs">
-        <button type="button" class="${state.runnerTab === 'io' ? 'on' : ''}" data-ide-rtab="io">${esc(t.ideIoTab || 'I/O')}</button>
-        <button type="button" class="${state.runnerTab === 'tests' ? 'on' : ''}" data-ide-rtab="tests">${esc(t.ideTestsTab || 'Test Cases')} (${state.tests.length})</button>
+      <div class="ide-rtabs" role="tablist">
+        <button type="button" role="tab" aria-selected="${state.runnerTab === 'io'}" class="${state.runnerTab === 'io' ? 'on' : ''}" data-ide-rtab="io">${esc(t.ideIoTab || 'I/O')}</button>
+        <button type="button" role="tab" aria-selected="${state.runnerTab === 'tests'}" class="${state.runnerTab === 'tests' ? 'on' : ''}" data-ide-rtab="tests">${esc(t.ideTestsTab || 'Test cases')} <kbd>${state.tests.length}</kbd></button>
       </div>
       ${summaryBadge}
       ${metaInfo ? `<span class="ide-rmeta">${esc(metaInfo)}</span>` : ''}
       ${lastRun && lastRun.compiler ? `<span class="ide-rmeta ide-comp" title="${esc(lastRun.compiler)}">${esc(lastRun.compiler)}</span>` : ''}
       <span class="sp"></span>
-      <span class="ide-rmeta ide-timeout-lbl">${esc(t.ideTimeout || 'Timeout')} ${(state.timeoutMs / 1000).toFixed(state.timeoutMs % 1000 ? 1 : 0)}s</span>
-      <button type="button" class="hb ic" data-ide-act="toggle-runner" title="Toggle Runner">${state.runnerOpen ? '▾' : '▴'}</button>
+      <button type="button" class="ide-chip" data-ide-act="cycle-timeout" title="${esc(t.ideTimeout || 'Timeout')}">${esc(t.ideTimeout || 'Timeout')} ${(state.timeoutMs / 1000).toFixed(state.timeoutMs % 1000 ? 1 : 0)}s</button>
+      <button type="button" class="hb ic" data-ide-act="toggle-runner" aria-label="${esc(t.ideToggleRunner || 'Toggle runner')}" title="${esc(t.ideToggleRunner || 'Toggle runner')}">${state.runnerOpen ? '▾' : '▴'}</button>
     `;
 
     if (!state.runnerOpen) {
@@ -695,6 +755,8 @@ if __name__ == '__main__':
     const tab = curTab();
     const show = !!(tab && tab.linkedProblemId && state.showStatement);
     pane.hidden = !show;
+    const stmtSplit = $('#ideSplitStmt');
+    if (stmtSplit) stmtSplit.hidden = !show;
     if (!show) return;
     const t = T();
     if (!stmtCache || stmtCache.id !== tab.linkedProblemId) {
@@ -740,6 +802,8 @@ if __name__ == '__main__':
     const pane = $('#ideAiPane');
     if (!pane) return;
     pane.hidden = !aiState.open;
+    const aiSplit = $('#ideSplitAi');
+    if (aiSplit) aiSplit.hidden = !aiState.open;
     if (!aiState.open) return;
     const t = T();
     pane.innerHTML = `
@@ -822,7 +886,7 @@ if __name__ == '__main__':
     }
   }
 
-  async function writeTabToHistory(tab, problemId, problemName = '') {
+  async function writeTabToProblem(tab, problemId, problemName = '') {
     if (!tab || !problemId) return false;
     if (cm && tab.id === state.activeId) tab.code = cm.getValue();
     const res = await api.inv('h-write', problemId, tab.lang, tab.code || '');
@@ -834,14 +898,9 @@ if __name__ == '__main__':
     if (problemName) tab.linkedTitle = problemName;
     tab.customSavePath = '';
     tab.customDisplayPath = '';
-    tab.dirty = false;
-    persist();
-    renderTabbar();
-    renderToolbar();
-    renderStatementPane();
-    updateStatusBar();
-    if (window.History && History.reload) History.reload();
-    if (C) C.toast(T().ideSavedToHist || 'Saved to problem folder');
+    markSaved(tab);
+    afterSave();
+    if (C) C.toast(T().ideSavedToFolder || `Saved to ${tab.linkedTitle || problemId}`);
     return true;
   }
 
@@ -859,26 +918,49 @@ if __name__ == '__main__':
     if (res && res.name) tab.title = res.name;
     tab.linkedProblemId = '';
     tab.linkedTitle = '';
-    tab.dirty = false;
+    markSaved(tab);
     stmtCache = null;
+    afterSave();
+    if (C) C.toast(T().ideSavedToPath ? T().ideSavedToPath(tab.customDisplayPath) : ('Saved: ' + tab.customDisplayPath));
+    return true;
+  }
+
+  function afterSave() {
     persist();
     renderTabbar();
     renderToolbar();
     renderStatementPane();
     updateStatusBar();
     if (window.History && History.reload) History.reload();
-    if (C) C.toast(T().ideSavedToPath ? T().ideSavedToPath(tab.customDisplayPath) : ('Saved: ' + tab.customDisplayPath));
-    return true;
   }
 
-  async function saveCurrent(forceDialog = false) {
+  async function createFolderAndSave(tab) {
+    const name = tab.title.replace(/\.[^.]+$/, '') || 'solution';
+    const id = await api.inv('h-new', name, null);
+    if (id && id.error) {
+      if (C) C.toast((T().saveFail || 'Save failed') + ': ' + id.error);
+      return false;
+    }
+    state.showStatement = false; // a scratch folder has no statement; don't shift the layout on first save
+    return writeTabToProblem(tab, id, name);
+  }
+
+  // Ctrl+S never asks anything: it writes to the tab's destination, creating a folder on first save.
+  // Ctrl+Shift+S (or the path chip) opens the location picker.
+  async function saveCurrent(chooseFolder = false) {
     const tab = curTab();
     if (!tab) return false;
-    if (!forceDialog) {
-      if (tab.customSavePath) return writeTabToCustomPath(tab, tab.customSavePath);
-      if (tab.linkedProblemId) return writeTabToHistory(tab, tab.linkedProblemId);
+    if (chooseFolder) return openSaveDialog();
+    if (saving.has(tab.id)) return false;
+    saving.add(tab.id);
+    try {
+      if (cm && tab.id === state.activeId) tab.code = cm.getValue();
+      if (tab.customSavePath) return await writeTabToCustomPath(tab, tab.customSavePath);
+      if (tab.linkedProblemId) return await writeTabToProblem(tab, tab.linkedProblemId);
+      return await createFolderAndSave(tab);
+    } finally {
+      saving.delete(tab.id);
     }
-    return openSaveDialog();
   }
 
   async function openSaveDialog() {
@@ -895,8 +977,8 @@ if __name__ == '__main__':
     wrap.innerHTML = `<div class="mask"></div><div class="dlg askd ide-pick-dlg" id="ideSaveDlg" role="dialog" aria-modal="true">
       <div class="ide-dlg-head">
         <div>
-          <h2>${esc(t.ideSaveDlgTitle || 'Save solution file')}</h2>
-          <p class="ide-dlg-sub">${esc(t.ideSaveDlgSub || 'Save directly to a problem folder or pick a custom file path.')}</p>
+          <h2>${esc(t.ideSaveDlgTitle || 'Choose save location')}</h2>
+          <p class="ide-dlg-sub">${esc(t.ideSaveDlgSub || 'Ctrl+S then saves here every time.')}</p>
         </div>
         <button type="button" class="hb ic" id="idePickX" aria-label="${esc(t.close || 'Close')}">×</button>
       </div>
@@ -973,7 +1055,7 @@ if __name__ == '__main__':
     const saveFolder = async pid => {
       const found = problems.find(p => p.id === pid);
       close();
-      await writeTabToHistory(tab, pid, found ? found.name : pid);
+      await writeTabToProblem(tab, pid, found ? found.name : pid);
     };
 
     const createFolderAndSave = async () => {
@@ -982,7 +1064,7 @@ if __name__ == '__main__':
       const newId = await api.inv('h-new', name, null);
       if (newId && newId.error) { C.toast(newId.error); return; }
       close();
-      await writeTabToHistory(tab, newId, name);
+      await writeTabToProblem(tab, newId, name);
     };
 
     wrap.addEventListener('click', async e => {
@@ -1114,6 +1196,7 @@ if __name__ == '__main__':
       title: tabTitle,
       lang,
       code,
+      savedCode: code,
       linkedProblemId: problemId,
       linkedTitle: probName,
       customSavePath: '',
@@ -1204,7 +1287,7 @@ if __name__ == '__main__':
         if (act === 'new-tab') return newTab();
         if (act === 'run-io') return run('io');
         if (act === 'run-batch') return run('batch');
-        if (act === 'save-cur') return saveCurrent(false);
+        if (act === 'cycle-timeout') { state.timeoutMs = TIMEOUTS[(TIMEOUTS.indexOf(state.timeoutMs) + 1) % TIMEOUTS.length]; persist(); renderRunner(); return; }
         if (act === 'save-as') return saveCurrent(true);
         if (act === 'toggle-stmt') { state.showStatement = !state.showStatement; persist(); renderToolbar(); renderStatementPane(); setTimeout(() => { if (cm) cm.refresh(); }, 30); return; }
         if (act === 'refresh-stmt') { const tab = curTab(); if (tab && tab.linkedProblemId) refreshStatementData(tab.linkedProblemId); return; }
@@ -1238,7 +1321,7 @@ if __name__ == '__main__':
           const tab = curTab();
           if (tab) {
             tab.code = aiState.codeBlock;
-            tab.dirty = true;
+            syncDirty(tab);
             if (cm) { syncingCm = true; cm.setValue(tab.code); syncingCm = false; }
             persist();
             renderTabbar();
@@ -1246,43 +1329,6 @@ if __name__ == '__main__':
             if (C) C.toast(T().ideAiApplied || 'Applied');
           }
         }
-      }
-    });
-
-    host.addEventListener('change', e => {
-      const t = e.target;
-      const tab = curTab();
-      if (t.id === 'ideLang' && tab) {
-        const oldExt = extFor(tab.lang);
-        const prevStarter = STARTERS[tab.lang];
-        tab.lang = t.value === 'c' ? 'c' : t.value === 'py' ? 'py' : 'cpp';
-        if (tab.title.endsWith('.' + oldExt)) {
-          tab.title = tab.title.slice(0, -(oldExt.length + 1)) + '.' + extFor(tab.lang);
-        }
-        if (!tab.dirty && tab.code === prevStarter) {
-          tab.code = STARTERS[tab.lang];
-        }
-        lastRun = null;
-        persist();
-        syncAll();
-        return;
-      }
-      if (t.id === 'ideFontSize') {
-        state.fontSize = Math.max(11, Math.min(22, Number(t.value) || 13));
-        persist();
-        applyEditorPrefs();
-        return;
-      }
-      if (t.id === 'ideTabSize') {
-        state.tabSize = Number(t.value) === 2 ? 2 : 4;
-        persist();
-        applyEditorPrefs();
-        return;
-      }
-      if (t.id === 'ideTimeout') {
-        state.timeoutMs = Math.max(500, Math.min(30000, Number(t.value) || 2000));
-        persist();
-        renderRunner();
       }
     });
 
@@ -1298,6 +1344,7 @@ if __name__ == '__main__':
   function init(core) {
     C = core;
     api = core.api;
+    bindStatusBar();
     if (api && api.on) {
       api.on('history-new', (id, name) => {
         openProblem(id, { autoNew: true, name });
@@ -1307,6 +1354,8 @@ if __name__ == '__main__':
 
   function show() {
     active = true;
+    const app = document.getElementById('app');
+    if (app) app.classList.add('ide-active');
     mount();
     updateStatusBar();
     setTimeout(() => { if (cm) cm.refresh(); }, 30);
@@ -1314,6 +1363,8 @@ if __name__ == '__main__':
 
   function hide() {
     active = false;
+    const app = document.getElementById('app');
+    if (app) app.classList.remove('ide-active');
   }
 
   function rerender() {

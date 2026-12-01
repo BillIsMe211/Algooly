@@ -20,5 +20,9 @@
     "marked": "^12.0.2",
     "yauzl": "^3.4.0",
     "yazl": "^3.3.1"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.5.0"
   }
 }
